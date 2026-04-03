@@ -1037,7 +1037,7 @@ def scrape_news_extended(symbol):
 
 def generate_ai_insights(symbol, fundamentals, quarterly, growth, pros, cons, shareholding, peers, news_sentiments):
     """Generate AI-powered investment insights using OpenRouter LLM."""
-    OPENROUTER_API_KEY = "REDACTED"
+    OPENROUTER_API_KEY = os.environ.get("OPENROUTER_API_KEY", "")
     OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
     
     # Build company data summary for the prompt
