@@ -1,0 +1,27 @@
+{
+  "NSE_EQ|INE022Q01020": {
+    "thesis": "",
+    "sell_triggers": "",
+    "add_triggers": "",
+    "trim_bands": "",
+    "updated_at": "2026-04-01T07:26:22.905Z"
+  },
+  "RELIANCE": {
+    "decision": {
+      "action": "Hold",
+      "thesis": "Strong market position in refining and petrochemicals",
+      "triggers": "Q3 results, new refinery project",
+      "notes": "Monitor crude oil prices",
+      "updated_at": "2026-04-01T15:54:45.807401"
+    }
+  },
+  "INE467B01029": {
+    "decision": {
+      "action": "",
+      "thesis": "",
+      "triggers": "",
+      "notes": "",
+      "updated_at": "2026-04-01T19:07:45.191939"
+    }
+  }
+}

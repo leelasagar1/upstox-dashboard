@@ -1,0 +1,11 @@
+{
+  "type": "module",
+  "dependencies": {
+    "better-sqlite3": "^12.8.0",
+    "cors": "^2.8.6",
+    "dotenv": "^17.4.0",
+    "express": "^5.2.1",
+    "openai": "^6.33.0",
+    "yahoo-finance2": "^3.14.0"
+  }
+}

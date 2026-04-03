@@ -1,0 +1,683 @@
+{
+  "TCS": {
+    "symbol": "TCS",
+    "company_name": "Tata Consultancy Services Ltd",
+    "timestamp": "2026-04-01T19:00:11.833655",
+    "sentiment": {
+      "overall": "No Data",
+      "score": 0,
+      "news_count": 0,
+      "bullish_count": 0,
+      "bearish_count": 0,
+      "neutral_count": 0
+    },
+    "news": [],
+    "analysis": {
+      "thesis": {
+        "label": "CAUTIOUSLY BULLISH",
+        "text": "TCS demonstrates exceptional operational efficiency with 78.4% ROCE and consistent 28% operating margins, but faces headwinds from decelerating growth (10% sales CAGR vs historical standards) and premium valuation at 17.8x P/E. The stock offers stability through strong fundamentals and 2.49% dividend yield, though growth acceleration remains uncertain.",
+        "class": "pos"
+      },
+      "insights": [
+        "Operating margins have stabilized at 28% over recent quarters after dipping to 26-27% earlier, indicating improved cost management despite expense pressures",
+        "Sales growth has decelerated to 10% CAGR over 3-5 years, significantly below TCS's historical double-digit growth trajectory",
+        "Exceptional capital efficiency with 78.4% ROCE and 65% ROE, among the highest in global IT services sector",
+        "Strong promoter holding at 72.3% provides governance stability, while FII holding at 12.7% shows continued institutional confidence"
+      ],
+      "signals": [
+        "Operating profit margin recovery to 28% in recent quarters from 26% lows shows operational resilience",
+        "Consistent dividend payout of 87.7% with 2.49% yield demonstrates strong cash generation and shareholder returns"
+      ],
+      "risk_factors": [
+        "Premium valuation at 10.2x book value and 17.8x P/E leaves limited margin of safety in current market conditions",
+        "Sales growth deceleration to 10% over 5 years indicates potential market share loss or demand slowdown in key segments",
+        "Stock trading near 52-week lows at \u20b92,408 vs high of \u20b93,630 suggests sustained selling pressure and sentiment concerns"
+      ],
+      "catalysts": [
+        "Potential margin expansion beyond current 28% levels through automation and operational leverage as demand recovers",
+        "Large deal wins and digital transformation acceleration in post-pandemic enterprise spending could drive revenue growth acceleration"
+      ],
+      "signal_count": {
+        "bullish": 2,
+        "bearish": 3
+      },
+      "source": "Claude Sonnet via OpenRouter"
+    },
+    "fundamentals_snapshot": {
+      "P/E": "17.8",
+      "ROE": "65.0%",
+      "Debt to Equity": "N/A",
+      "OPM": "N/A",
+      "Dividend Yield": "2.49%"
+    }
+  },
+  "MCX": {
+    "symbol": "MCX",
+    "company_name": "Multi Commodity Exchange of India Ltd",
+    "timestamp": "2026-04-01T19:05:40.294783",
+    "sentiment": {
+      "overall": "No Data",
+      "score": 0,
+      "news_count": 0,
+      "bullish_count": 0,
+      "bearish_count": 0,
+      "neutral_count": 0
+    },
+    "news": [],
+    "analysis": {
+      "thesis": {
+        "label": "CAUTIOUSLY BULLISH",
+        "text": "MCX shows strong operational recovery with OPM improving dramatically from -28% to 49% in recent quarters, backed by robust 22% 5-year profit CAGR and debt-free balance sheet. However, the stock trades at extremely expensive valuations with P/E of 87.2x and 30.2x book value, creating significant downside risk despite strong fundamentals.",
+        "class": "pos"
+      },
+      "insights": [
+        "Dramatic operational turnaround with Operating Profit Margin recovering from -28% in Q5 to 49% in Q7, indicating strong cost control and revenue optimization",
+        "Strong institutional confidence with DIIs increasing stake from 52.70% to 56.43% over recent quarters, while FIIs maintained ~25% holding",
+        "Excellent capital efficiency metrics with ROCE of 31.9% and ROE of 23.9% significantly above industry averages, despite debt-free operations",
+        "Consistent long-term growth trajectory with 22% CAGR in both sales and profits over 5 years, accelerating to 45% over 3 years"
+      ],
+      "signals": [
+        "Operating leverage kicking in with expenses declining from \u20b9209Cr to \u20b9107Cr while sales remained stable at \u20b9209Cr in latest quarter",
+        "Strong dividend sustainability with 62.3% payout ratio backed by consistent cash generation and zero debt burden"
+      ],
+      "risk_factors": [
+        "Extreme valuation risk with P/E of 87.2x trading at unsustainable multiples compared to earnings growth",
+        "High volatility in quarterly performance with sales ranging from \u20b9114Cr to \u20b9209Cr and erratic expense management in recent quarters",
+        "Premium valuation of 30.2x book value leaves little margin of safety for any operational disappointments"
+      ],
+      "catalysts": [
+        "Potential for sustained margin expansion if the company maintains current cost discipline while growing revenues",
+        "Market share gains in commodity trading segment could drive accelerated revenue growth given the strong operational leverage"
+      ],
+      "signal_count": {
+        "bullish": 2,
+        "bearish": 3
+      },
+      "source": "Claude Sonnet via OpenRouter"
+    },
+    "fundamentals_snapshot": {
+      "P/E": "87.2",
+      "ROE": "23.9%",
+      "Debt to Equity": "N/A",
+      "OPM": "N/A",
+      "Dividend Yield": "0.24%"
+    }
+  },
+  "RELIANCE": {
+    "symbol": "RELIANCE",
+    "company_name": "Reliance Industries Ltd",
+    "timestamp": "2026-04-01T18:05:23.371007",
+    "sentiment": {
+      "overall": "No Data",
+      "score": 0,
+      "news_count": 0,
+      "bullish_count": 0,
+      "bearish_count": 0,
+      "neutral_count": 0
+    },
+    "news": [],
+    "analysis": {
+      "thesis": {
+        "label": "CAUTIOUSLY BEARISH",
+        "text": "Reliance Industries shows mixed fundamentals with stable operating margins around 12-15% but concerning low ROE of 6.61% and ROCE of 7.57%. The stock trades at a premium valuation of 46.6x P/E and 3.32x book value, while delivering modest 5-9% sales growth over different timeframes.",
+        "class": "neg"
+      },
+      "insights": [
+        "Operating margins have remained relatively stable between 11-15% across recent quarters, indicating operational efficiency despite revenue volatility",
+        "Sales growth has been modest at 5% (10Y), 9% (5Y), and 7% (3Y), showing limited expansion momentum for a company of this scale",
+        "Return metrics are concerning with ROE at 6.61% and ROCE at 7.57%, well below industry standards for a large-cap stock",
+        "Significant other income of \u20b925,894 Cr suggests earnings quality concerns as substantial profits come from non-operating sources"
+      ],
+      "signals": [
+        "Stable promoter holding at ~50.4% indicates management confidence and reduces takeover risk",
+        "Consistent FII holding around 22.5% shows institutional investor confidence in long-term prospects"
+      ],
+      "risk_factors": [
+        "High valuation at 46.6x P/E makes the stock vulnerable to market corrections, especially given modest growth rates",
+        "Low ROE of 6.61% and ROCE of 7.57% indicate poor capital allocation efficiency for shareholders",
+        "Heavy dependence on other income (\u20b925,894 Cr) raises questions about core business profitability sustainability"
+      ],
+      "catalysts": [
+        "Potential improvement in refining margins and petrochemical spreads could boost core business profitability",
+        "Progress in new energy ventures and digital services monetization could drive future growth and re-rating"
+      ],
+      "signal_count": {
+        "bullish": 2,
+        "bearish": 3
+      },
+      "source": "Claude Sonnet via OpenRouter"
+    },
+    "fundamentals_snapshot": {
+      "P/E": "46.6",
+      "ROE": "6.61%",
+      "Debt to Equity": "N/A",
+      "OPM": "N/A",
+      "Dividend Yield": "0.40%"
+    }
+  },
+  "AFFLE": {
+    "symbol": "AFFLE",
+    "company_name": "Affle 3i Ltd",
+    "timestamp": "2026-04-01T18:22:59.381429",
+    "sentiment": {
+      "overall": "No Data",
+      "score": 0,
+      "news_count": 0,
+      "bullish_count": 0,
+      "bearish_count": 0,
+      "neutral_count": 0
+    },
+    "news": [],
+    "analysis": {
+      "thesis": {
+        "label": "CAUTIOUSLY BEARISH",
+        "text": "AFFLE shows strong historical growth with 34% 10-year sales CAGR and 48% profit CAGR, but faces valuation concerns with P/E of 159x and declining operational efficiency. The company's debt-free status and consistent profitability are offset by low ROE of 6.39% and no dividend distribution despite strong cash generation.",
+        "class": "neg"
+      },
+      "insights": [
+        "Operating margins have been volatile, declining from 17% to 12-13% range in recent quarters before recovering to 16% in latest quarter, indicating operational challenges",
+        "Strong long-term growth trajectory with 31% 5-year sales CAGR and 29% profit CAGR demonstrates business model resilience in digital advertising space",
+        "High other income contribution of \u20b966.5 Cr suggests earnings quality concerns as core operations may be weaker than headline numbers indicate",
+        "Promoter holding decreased by 4.94% over 3 years while DII holding increased from 11.95% to 14.28%, showing institutional confidence but promoter dilution"
+      ],
+      "signals": [
+        "Recent quarter shows margin recovery to 16% OPM from 12% lows, indicating potential operational turnaround",
+        "Debt-free balance sheet with \u20b9139 book value provides financial flexibility for growth investments and acquisitions"
+      ],
+      "risk_factors": [
+        "Extremely high P/E ratio of 159x leaves no room for execution errors and makes stock vulnerable to sharp corrections",
+        "Low ROE of 6.39% and ROCE of 8.64% indicate poor capital efficiency despite strong revenue growth",
+        "Zero dividend yield despite profitability raises questions about capital allocation and shareholder returns policy"
+      ],
+      "catalysts": [
+        "Potential margin expansion if company can sustain 16%+ OPM levels seen in latest quarter across future periods",
+        "Digital advertising market growth in India could drive accelerated revenue growth beyond current 22% 3-year CAGR"
+      ],
+      "signal_count": {
+        "bullish": 2,
+        "bearish": 3
+      },
+      "source": "Claude Sonnet via OpenRouter"
+    },
+    "fundamentals_snapshot": {
+      "P/E": "159",
+      "ROE": "6.39%",
+      "Debt to Equity": "N/A",
+      "OPM": "N/A",
+      "Dividend Yield": "0.00%"
+    }
+  },
+  "IEX": {
+    "symbol": "IEX",
+    "company_name": "Indian Energy Exchange Ltd",
+    "timestamp": "2026-04-01T19:45:15.491078",
+    "sentiment": {
+      "overall": "Bullish",
+      "score": 0.3,
+      "news_count": 10,
+      "bullish_count": 3,
+      "bearish_count": 0,
+      "neutral_count": 7
+    },
+    "news": [
+      {
+        "title": "CERC Market Coupling: Reshaping IEX, PXIL & HPX Future - UnlistedZone",
+        "link": "",
+        "date": "Sat, 28 Mar 2026",
+        "source": "Google News",
+        "sentiment": {
+          "score": 0,
+          "label": "Neutral",
+          "confidence": "low"
+        }
+      },
+      {
+        "title": "IEX Outlook for the Week (March 30, 2026 \u2013 April 03, 2026) - Equitypandit",
+        "link": "",
+        "date": "Fri, 27 Mar 2026",
+        "source": "Google News",
+        "sentiment": {
+          "score": 0,
+          "label": "Neutral",
+          "confidence": "low"
+        }
+      },
+      {
+        "title": "PTC India share price gains as IEX plummets: What's behind this energy market shakeup by CERC? - msn.com",
+        "link": "",
+        "date": "Tue, 31 Mar 2026",
+        "source": "Google News",
+        "sentiment": {
+          "score": 1.0,
+          "label": "Bullish",
+          "confidence": "low",
+          "positive_signals": 1,
+          "negative_signals": 0
+        }
+      },
+      {
+        "title": "IEX share price surges over 3% following board's approval to launch Coal Exchange - livemint.com",
+        "link": "",
+        "date": "Wed, 18 Mar 2026",
+        "source": "Google News",
+        "sentiment": {
+          "score": 1.0,
+          "label": "Bullish",
+          "confidence": "high",
+          "positive_signals": 3,
+          "negative_signals": 0
+        }
+      },
+      {
+        "title": "80% market share, 80% EBITDA margins: Is IEX\u2019s monopoly cracking? - The Indian Express",
+        "link": "",
+        "date": "Wed, 07 Jan 2026",
+        "source": "Google News",
+        "sentiment": {
+          "score": 1.0,
+          "label": "Bullish",
+          "confidence": "low",
+          "positive_signals": 1,
+          "negative_signals": 0
+        }
+      },
+      {
+        "title": "IEX shares jump 13% on media reports of withdrawal of market coupling regulation - Upstox",
+        "link": "",
+        "date": "Tue, 06 Jan 2026",
+        "source": "Google News",
+        "sentiment": {
+          "score": 0,
+          "label": "Neutral",
+          "confidence": "low"
+        }
+      },
+      {
+        "title": "Some Shareholders Feeling Restless Over Indian Energy Exchange Limited's (NSE:IEX) P/E Ratio - simplywall.st",
+        "link": "",
+        "date": "Wed, 07 Jan 2026",
+        "source": "Google News",
+        "sentiment": {
+          "score": 0,
+          "label": "Neutral",
+          "confidence": "low"
+        }
+      },
+      {
+        "title": "Indian Energy Exchange Share Price Rises 4% | IEX Stock Market Today Update - Samco",
+        "link": "",
+        "date": "Wed, 07 Jan 2026",
+        "source": "Google News",
+        "sentiment": {
+          "score": 0,
+          "label": "Neutral",
+          "confidence": "low"
+        }
+      },
+      {
+        "title": "IEX slips 4% on huge volumes, stock nears 52-week low; here's why - Business Standard",
+        "link": "",
+        "date": "Fri, 26 Dec 2025",
+        "source": "Google News",
+        "sentiment": {
+          "score": 0,
+          "label": "Neutral",
+          "confidence": "low"
+        }
+      },
+      {
+        "title": "Why IEX Share Price is Rising - Equitymaster",
+        "link": "",
+        "date": "Mon, 01 Dec 2025",
+        "source": "Google News",
+        "sentiment": {
+          "score": 0,
+          "label": "Neutral",
+          "confidence": "low"
+        }
+      }
+    ],
+    "analysis": {
+      "thesis": {
+        "label": "CAUTIOUSLY BULLISH",
+        "text": "IEX demonstrates exceptional operational efficiency with 81% operating margins and strong ROE of 40.5%, but faces regulatory headwinds from market coupling initiatives that could erode its dominant market position. The stock trades at premium valuations (8.91x book value, 23.2 P/E) despite recent price correction from \u20b9215 high.",
+        "class": "pos"
+      },
+      "insights": [
+        "Exceptional profitability metrics with ROCE of 53.6% and consistent 80%+ operating margins across quarters, indicating strong pricing power in energy exchange business",
+        "Sales growth has decelerated significantly from 16% (5Y) to 8% (3Y), with recent quarterly sales showing mixed trends (124 vs 121 in previous quarter)",
+        "Debt-free balance sheet with healthy dividend yield of 2.5% and 53.4% payout ratio provides financial flexibility and shareholder returns",
+        "FII holding declined from 17.88% to 14.12% over recent quarters, indicating institutional profit-booking at higher levels"
+      ],
+      "signals": [
+        "Board approval for Coal Exchange launch could diversify revenue streams beyond electricity trading",
+        "Stock price correction of 44% from highs (\u20b9215 to \u20b9120) has improved risk-reward ratio for long-term investors"
+      ],
+      "risk_factors": [
+        "Market coupling regulations pose existential threat to IEX's 80% market share dominance in electricity trading",
+        "High valuation multiples (8.91x book value) leave limited margin of safety despite recent correction",
+        "Slowing sales growth trajectory from 16% to 8% indicates potential market saturation in core electricity exchange business"
+      ],
+      "catalysts": [
+        "Potential withdrawal or delay of market coupling regulations as indicated by recent media reports",
+        "Successful launch and adoption of Coal Exchange platform could open new revenue streams in commodity trading"
+      ],
+      "signal_count": {
+        "bullish": 2,
+        "bearish": 3
+      },
+      "source": "Claude Sonnet via OpenRouter"
+    },
+    "fundamentals_snapshot": {
+      "P/E": "23.2",
+      "ROE": "40.5%",
+      "Debt to Equity": "N/A",
+      "OPM": "N/A",
+      "Dividend Yield": "2.50%"
+    }
+  },
+  "IGPL": {
+    "symbol": "IGPL",
+    "company_name": "I G Petrochemicals Ltd",
+    "timestamp": "2026-04-01T17:47:50.171890",
+    "sentiment": {
+      "overall": "No Data",
+      "score": 0,
+      "news_count": 0,
+      "bullish_count": 0,
+      "bearish_count": 0,
+      "neutral_count": 0
+    },
+    "news": [],
+    "analysis": {
+      "insights": [
+        "\ud83d\ude80 Earnings accelerating strongly \u2014 recent quarterly profits up 90% vs prior 4 quarters. This suggests a powerful growth phase.",
+        "\ud83d\udd34 Very expensive at P/E 161.0. Priced for perfection \u2014 any earnings miss could hurt badly."
+      ],
+      "signals": [
+        "Strong earnings momentum"
+      ],
+      "risk_factors": [
+        "Lofty valuation demands sustained growth"
+      ],
+      "catalysts": [
+        "Sustained earnings beat could trigger re-rating"
+      ],
+      "thesis": {
+        "label": "NEUTRAL",
+        "class": "neu",
+        "text": "BALANCED: IGPL shows neither strong bullish nor bearish signals. Maintain current allocation. Wait for clearer direction."
+      },
+      "signal_count": {
+        "bullish": 1,
+        "bearish": 1,
+        "neutral": 0
+      }
+    },
+    "fundamentals_snapshot": {
+      "P/E": "161",
+      "ROE": "8.53%",
+      "Debt to Equity": "N/A",
+      "OPM": "N/A",
+      "Dividend Yield": "2.75%"
+    }
+  },
+  "SBICARD": {
+    "symbol": "SBICARD",
+    "company_name": "SBI Cards & Payment Services Ltd",
+    "timestamp": "2026-04-01T17:48:03.653753",
+    "sentiment": {
+      "overall": "No Data",
+      "score": 0,
+      "news_count": 0,
+      "bullish_count": 0,
+      "bearish_count": 0,
+      "neutral_count": 0
+    },
+    "news": [],
+    "analysis": {
+      "insights": [],
+      "signals": [],
+      "risk_factors": [],
+      "catalysts": [],
+      "thesis": {
+        "label": "NEUTRAL",
+        "class": "neu",
+        "text": "BALANCED: SBICARD shows neither strong bullish nor bearish signals. Maintain current allocation. Wait for clearer direction."
+      },
+      "signal_count": {
+        "bullish": 0,
+        "bearish": 0,
+        "neutral": 0
+      }
+    },
+    "fundamentals_snapshot": {
+      "P/E": "29.0",
+      "ROE": "14.8%",
+      "Debt to Equity": "N/A",
+      "OPM": "N/A",
+      "Dividend Yield": "0.39%"
+    }
+  },
+  "KPITTECH": {
+    "symbol": "KPITTECH",
+    "company_name": "KPIT Technologies Ltd",
+    "timestamp": "2026-04-01T19:04:35.644183",
+    "sentiment": {
+      "overall": "No Data",
+      "score": 0,
+      "news_count": 0,
+      "bullish_count": 0,
+      "bearish_count": 0,
+      "neutral_count": 0
+    },
+    "news": [],
+    "analysis": {
+      "thesis": {
+        "label": "CAUTIOUSLY BULLISH",
+        "text": "KPITTECH demonstrates strong operational fundamentals with 22% 5-year sales CAGR and exceptional ROCE of 34.4%, but faces margin pressure with OPM declining from 28% to 22% in recent quarters. The stock trades at premium valuations (32.6x PE, 9.47x book value) despite being debt-free and maintaining healthy dividend payouts.",
+        "class": "pos"
+      },
+      "insights": [
+        "Revenue growth momentum remains strong with sales increasing from \u20b9380Cr to \u20b9568Cr over 7 quarters, representing 49% growth",
+        "Operating margins show volatility, declining from peak 28% to current 22%, indicating potential pricing pressure or cost inflation",
+        "Exceptional capital efficiency with ROCE of 34.4% and ROE of 27.1%, significantly above industry averages",
+        "Working capital management improved substantially with debtor days reducing from 65.3 to 47.0 days, enhancing cash conversion"
+      ],
+      "signals": [
+        "Debt-free balance sheet provides financial flexibility and reduces interest burden (only \u20b94Cr quarterly interest)",
+        "Consistent dividend payout of 47.7% with 1.26% yield demonstrates management confidence in cash flows"
+      ],
+      "risk_factors": [
+        "High valuation multiples at 32.6x PE and 9.47x book value leave limited margin of safety",
+        "Operating margin compression from 28% to 22% suggests potential competitive pressure or cost inflation",
+        "Stock trading near 52-week low of \u20b9625 with high of \u20b91,434 indicates significant price volatility and investor uncertainty"
+      ],
+      "catalysts": [
+        "Potential margin recovery if company can optimize cost structure and improve operational efficiency",
+        "Strong FII holding at 25.69% could provide support during market corrections and attract institutional interest"
+      ],
+      "signal_count": {
+        "bullish": 2,
+        "bearish": 3
+      },
+      "source": "Claude Sonnet via OpenRouter"
+    },
+    "fundamentals_snapshot": {
+      "P/E": "32.6",
+      "ROE": "27.1%",
+      "Debt to Equity": "N/A",
+      "OPM": "N/A",
+      "Dividend Yield": "1.26%"
+    }
+  },
+  "HSCL": {
+    "symbol": "HSCL",
+    "company_name": "Himadri Speciality Chemical Ltd",
+    "timestamp": "2026-04-01T23:13:58.791874",
+    "sentiment": {
+      "overall": "Bullish",
+      "score": 0.3,
+      "news_count": 10,
+      "bullish_count": 3,
+      "bearish_count": 0,
+      "neutral_count": 7
+    },
+    "news": [
+      {
+        "title": "Himadri Speciality Chemical Allots 22,649 Equity Shares Under Employee Stock Option Plan 2016 - scanx.trade",
+        "link": "",
+        "date": "Thu, 05 Mar 2026",
+        "source": "Google News",
+        "sentiment": {
+          "score": 0,
+          "label": "Neutral",
+          "confidence": "low"
+        }
+      },
+      {
+        "title": "Subdued Growth No Barrier To Himadri Speciality Chemical Limited's (NSE:HSCL) Price - simplywall.st",
+        "link": "",
+        "date": "Tue, 14 Oct 2025",
+        "source": "Google News",
+        "sentiment": {
+          "score": 1.0,
+          "label": "Bullish",
+          "confidence": "low",
+          "positive_signals": 1,
+          "negative_signals": 0
+        }
+      },
+      {
+        "title": "Sundaram Finance, HSCL, VTL form 'Golden Cross' on charts; what lies ahead? - Business Standard",
+        "link": "",
+        "date": "Fri, 20 Feb 2026",
+        "source": "Google News",
+        "sentiment": {
+          "score": 0,
+          "label": "Neutral",
+          "confidence": "low"
+        }
+      },
+      {
+        "title": "From Rs 30 to Rs 470! This multibagger mulls pivot into EV race; what's next? - Business Today",
+        "link": "",
+        "date": "Tue, 17 Feb 2026",
+        "source": "Google News",
+        "sentiment": {
+          "score": 0,
+          "label": "Neutral",
+          "confidence": "low"
+        }
+      },
+      {
+        "title": "Stocks to Watch, May 23: BEML, Himadri Speciality Chemical, ITC, Sun Pharma, BEL, Trent, Nestle India, JSW Steel, and more - Upstox",
+        "link": "",
+        "date": "Thu, 22 May 2025",
+        "source": "Google News",
+        "sentiment": {
+          "score": 0,
+          "label": "Neutral",
+          "confidence": "low"
+        }
+      },
+      {
+        "title": "Himadri Speciality Chemical Ltd Completes $4.43 Million Investment in International Battery Company - Autocar Professional",
+        "link": "",
+        "date": "Tue, 24 Jun 2025",
+        "source": "Google News",
+        "sentiment": {
+          "score": 0,
+          "label": "Neutral",
+          "confidence": "low"
+        }
+      },
+      {
+        "title": "Himadri Speciality Chemical share price rises 4%; what's boosting rally? - Business Standard",
+        "link": "",
+        "date": "Wed, 25 Jun 2025",
+        "source": "Google News",
+        "sentiment": {
+          "score": 1.0,
+          "label": "Bullish",
+          "confidence": "medium",
+          "positive_signals": 2,
+          "negative_signals": 0
+        }
+      },
+      {
+        "title": "Himadri Speciality acquires 16% stake in US battery firm International Battery Company; check details - Upstox",
+        "link": "",
+        "date": "Thu, 22 May 2025",
+        "source": "Google News",
+        "sentiment": {
+          "score": 0,
+          "label": "Neutral",
+          "confidence": "low"
+        }
+      },
+      {
+        "title": "Himadri Speciality Chemical Invests First Tranche in Sicona Battery Technologies - Autocar Professional",
+        "link": "",
+        "date": "Sun, 18 May 2025",
+        "source": "Google News",
+        "sentiment": {
+          "score": 0,
+          "label": "Neutral",
+          "confidence": "low"
+        }
+      },
+      {
+        "title": "Himadri Speciality to buy 16.24% stake in US-based lithium battery firm IBC; stock jumps 4% - Business Today",
+        "link": "",
+        "date": "Thu, 22 May 2025",
+        "source": "Google News",
+        "sentiment": {
+          "score": 1.0,
+          "label": "Bullish",
+          "confidence": "low",
+          "positive_signals": 1,
+          "negative_signals": 0
+        }
+      }
+    ],
+    "analysis": {
+      "thesis": {
+        "label": "CAUTIOUSLY BULLISH",
+        "text": "HSCL demonstrates strong fundamentals with 31% profit CAGR over 5 years and healthy ROCE of 22.6%, but trades at premium valuation of 31.2x P/E. The company's strategic pivot into EV battery materials through US acquisition and consistent operating margin improvement from 10% to 16% support long-term growth prospects.",
+        "class": "pos"
+      },
+      "insights": [
+        "Operating margins have consistently improved from 10% to 16% over recent quarters, indicating operational efficiency gains",
+        "Strong profit growth trajectory with 105% CAGR over 3 years and 31% over 5 years, significantly outpacing sales growth of 21%",
+        "Promoter holding increased by 0.93% to 45.61% in recent quarter, showing management confidence",
+        "Strategic diversification into EV battery materials with $4.43M investment in International Battery Company, positioning for future growth"
+      ],
+      "signals": [
+        "FII holding doubled from 2.36% to 5.12% over recent quarters, indicating institutional interest",
+        "Shareholder base expanded significantly from 2.8 lakh to 4.4 lakh, showing retail participation growth"
+      ],
+      "risk_factors": [
+        "Working capital days deteriorated significantly from 33.8 to 67.9 days, indicating cash flow pressure",
+        "High P/E of 31.2x suggests premium valuation with limited margin of safety",
+        "Low dividend yield of 0.13% provides minimal income return for investors"
+      ],
+      "catalysts": [
+        "EV battery materials business ramp-up through US subsidiary could drive next phase of growth",
+        "Potential margin expansion from operational leverage as sales volumes increase"
+      ],
+      "signal_count": {
+        "bullish": 2,
+        "bearish": 3
+      },
+      "source": "Claude Sonnet via OpenRouter"
+    },
+    "fundamentals_snapshot": {
+      "P/E": "31.2",
+      "ROE": "16.8%",
+      "Debt to Equity": "N/A",
+      "OPM": "N/A",
+      "Dividend Yield": "0.13%"
+    }
+  }
+}
