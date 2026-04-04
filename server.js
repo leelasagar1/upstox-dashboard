@@ -381,7 +381,7 @@ app.get('/api/quote-summary/:symbol', async (req, res) => {
   try {
     const [quoteSummary, recData] = await Promise.all([
       yahooFinance.quoteSummary(symbol, {
-        modules: ['summaryProfile', 'financialData', 'defaultKeyStatistics', 'price', 'summaryDetail'],
+        modules: ['summaryProfile', 'financialData', 'defaultKeyStatistics', 'price', 'summaryDetail', 'incomeStatementHistoryQuarterly'],
       }),
       yahooFinance.quoteSummary(symbol, {
         modules: ['recommendationTrend'],

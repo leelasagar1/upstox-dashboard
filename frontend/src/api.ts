@@ -2,7 +2,7 @@ import axios from 'axios'
 import type {
   AuthStatus, Decision, Funds, Holding, Position, SearchResult,
   FundamentalData, HistoricalPrice, RecommendationTrend, StockQuote, TimeRange,
-  WatchlistItem, AICacheEntry, ChatMessage,
+  WatchlistItem, AICacheEntry, ChatMessage, QuarterlyIncomeStatement,
 } from './types'
 
 const api = axios.create({ baseURL: '/api', timeout: 30000 })
@@ -65,6 +65,17 @@ function n(val: unknown): number {
   return Number(val) || 0
 }
 
+function nOrNull(val: unknown): number | null {
+  if (val == null) return null
+  if (typeof val === 'number') return isNaN(val) ? null : val
+  if (typeof val === 'object' && val !== null && 'raw' in val) {
+    const parsed = Number((val as { raw: unknown }).raw)
+    return isNaN(parsed) ? null : parsed
+  }
+  const parsed = Number(val)
+  return isNaN(parsed) ? null : parsed
+}
+
 function s(val: unknown): string {
   return val == null ? '' : String(val)
 }
@@ -81,6 +92,7 @@ export async function fetchQuoteSummary(symbol: string): Promise<{
   fundamentals: FundamentalData
   recommendations: RecommendationTrend[]
   quote: StockQuote
+  quarterlyIncomeStatement: QuarterlyIncomeStatement[]
 }> {
   const { data } = await axios.get(`/api/quote-summary/${encodeURIComponent(symbol)}`, { timeout: 20000 })
 
@@ -178,7 +190,27 @@ export async function fetchQuoteSummary(symbol: string): Promise<{
     currency: s(price.currency) || 'USD',
   }
 
-  return { fundamentals, recommendations: recTrend, quote }
+  const quarterlyIncomeStatement: QuarterlyIncomeStatement[] = (data.incomeStatementHistoryQuarterly?.incomeStatementHistory ?? [])
+    .map((entry: Record<string, unknown>) => {
+      const rawDate = entry.endDate
+      const parsedDate = rawDate ? new Date(String(rawDate)) : null
+      return {
+        quarterEnd: parsedDate && !isNaN(parsedDate.getTime()) ? parsedDate.toISOString().split('T')[0] : '',
+        totalRevenue: nOrNull(entry.totalRevenue),
+        costOfRevenue: nOrNull(entry.costOfRevenue),
+        grossProfit: nOrNull(entry.grossProfit),
+        totalOperatingExpenses: nOrNull(entry.totalOperatingExpenses),
+        ebit: nOrNull(entry.ebit),
+        incomeTaxExpense: nOrNull(entry.incomeTaxExpense),
+        netIncome: nOrNull(entry.netIncome),
+      }
+    })
+    .filter((entry: QuarterlyIncomeStatement) => entry.quarterEnd)
+    .sort((a: QuarterlyIncomeStatement, b: QuarterlyIncomeStatement) => (
+      new Date(b.quarterEnd).getTime() - new Date(a.quarterEnd).getTime()
+    ))
+
+  return { fundamentals, recommendations: recTrend, quote, quarterlyIncomeStatement }
 }
 
 export async function fetchHistoricalPrices(symbol: string, range: TimeRange): Promise<HistoricalPrice[]> {

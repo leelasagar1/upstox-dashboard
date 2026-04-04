@@ -83,6 +83,17 @@ export interface Decision {
 
 export type Tab = 'overview' | 'quarterly' | 'shareholding' | 'outlook' | 'news' | 'longterm' | 'ai' | 'decision'
 
+export interface QuarterlyIncomeStatement {
+  quarterEnd: string
+  totalRevenue: number | null
+  costOfRevenue: number | null
+  grossProfit: number | null
+  totalOperatingExpenses: number | null
+  ebit: number | null
+  incomeTaxExpense: number | null
+  netIncome: number | null
+}
+
 export interface CompanyProfile {
   officers: Array<{ name: string; title: string; age: number | null; totalPay: number | null }>
   auditRisk: number | null

@@ -11,7 +11,7 @@ import {
   getWatchlist, addToWatchlist, removeFromWatchlist, getAICache, getNewsSentimentCache, getLTOutlookCache,
   type AISummary,
 } from '../api'
-import type { Tab, StockQuote, FundamentalData, RecommendationTrend, HistoricalPrice, TimeRange, LongTermOutlook, NewsItem, NewsSentiment, CompanyProfile, WatchlistItem, Decision } from '../types'
+import type { Tab, StockQuote, FundamentalData, RecommendationTrend, HistoricalPrice, TimeRange, LongTermOutlook, NewsItem, NewsSentiment, CompanyProfile, WatchlistItem, Decision, QuarterlyIncomeStatement } from '../types'
 import {
   AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer, BarChart, Bar,
 } from 'recharts'
@@ -159,6 +159,7 @@ const RANGES: TimeRange[] = ['1M', '3M', '6M', '1Y', '2Y', '5Y']
 
 const TABS: { id: Tab; label: string }[] = [
   { id: 'overview', label: 'Overview' },
+  { id: 'quarterly', label: 'Quarterly' },
   { id: 'outlook', label: 'Analyst Outlook' },
   { id: 'shareholding', label: 'Shareholding' },
   { id: 'news', label: '📰 News & Sentiment' },
@@ -306,6 +307,40 @@ function actionTone(action: string): keyof typeof SIGNAL_TONE_STYLE {
   return 'neutral'
 }
 
+function pctDelta(current: number | null | undefined, previous: number | null | undefined): number | null {
+  if (current == null || previous == null || previous === 0) return null
+  return ((current - previous) / Math.abs(previous)) * 100
+}
+
+function marginPct(numerator: number | null | undefined, denominator: number | null | undefined): number | null {
+  if (numerator == null || denominator == null || denominator === 0) return null
+  return (numerator / denominator) * 100
+}
+
+function formatQuarterLabel(dateStr: string): string {
+  const date = new Date(`${dateStr}T00:00:00`)
+  if (isNaN(date.getTime())) return dateStr
+  return date.toLocaleDateString('en-IN', { month: 'short', year: '2-digit' })
+}
+
+function formatStatementValue(value: number | null | undefined, currencySymbol: string): string {
+  if (value == null) return 'N/A'
+  const abs = Math.abs(value)
+  return `${value < 0 ? '-' : ''}${currencySymbol}${formatNumber(abs, abs >= 1e9 ? 2 : 1)}`
+}
+
+function formatDelta(value: number | null): string {
+  if (value == null || !Number.isFinite(value)) return 'N/A'
+  return `${value >= 0 ? '+' : ''}${value.toFixed(1)}%`
+}
+
+function growthTone(value: number | null): SignalTone {
+  if (value == null) return 'neutral'
+  if (value > 0.5) return 'positive'
+  if (value < -0.5) return 'negative'
+  return 'warning'
+}
+
 interface Props {
   holdings?: import('../types').Holding[]
 }
@@ -326,6 +361,7 @@ export default function Research({ holdings = [] }: Props) {
   const [quote, setQuote] = useState<StockQuote | null>(null)
   const [fundamentals, setFundamentals] = useState<FundamentalData | null>(null)
   const [recommendations, setRecommendations] = useState<RecommendationTrend[]>([])
+  const [quarterlyIncomeStatement, setQuarterlyIncomeStatement] = useState<QuarterlyIncomeStatement[]>([])
   const [prices, setPrices] = useState<HistoricalPrice[]>([])
   const [range, setRange] = useState<TimeRange>('1Y')
   const [loading, setLoading] = useState(false)
@@ -396,11 +432,13 @@ export default function Research({ holdings = [] }: Props) {
     setWatchlistError('')
     setDecisionError('')
     setDecisionUpdatedAt('')
+    setQuarterlyIncomeStatement([])
     try {
-      const { quote: q, fundamentals: f, recommendations: r } = await fetchQuoteSummary(sym)
+      const { quote: q, fundamentals: f, recommendations: r, quarterlyIncomeStatement: qis } = await fetchQuoteSummary(sym)
       setQuote(q)
       setFundamentals(f)
       setRecommendations(r)
+      setQuarterlyIncomeStatement(qis)
     } catch (e: unknown) {
       const msg = e instanceof Error ? e.message : 'Failed to load stock data'
       setError(msg)
@@ -809,6 +847,37 @@ export default function Research({ holdings = [] }: Props) {
     decision.thesis_break ||
     decision.next_review_date
   )
+  const quarterlyColumns = quarterlyIncomeStatement.slice(0, 4)
+  const latestQuarter = quarterlyColumns[0] || null
+  const previousQuarter = quarterlyColumns[1] || null
+  const sameQuarterLastYear = quarterlyIncomeStatement[4] || null
+  const revenueQoQ = pctDelta(latestQuarter?.totalRevenue, previousQuarter?.totalRevenue)
+  const revenueYoY = pctDelta(latestQuarter?.totalRevenue, sameQuarterLastYear?.totalRevenue)
+  const netIncomeQoQ = pctDelta(latestQuarter?.netIncome, previousQuarter?.netIncome)
+  const netIncomeYoY = pctDelta(latestQuarter?.netIncome, sameQuarterLastYear?.netIncome)
+  const grossMarginLatest = marginPct(latestQuarter?.grossProfit, latestQuarter?.totalRevenue)
+  const ebitMarginLatest = marginPct(latestQuarter?.ebit, latestQuarter?.totalRevenue)
+  const netMarginLatest = marginPct(latestQuarter?.netIncome, latestQuarter?.totalRevenue)
+  const grossMarginTone: SignalTone =
+    grossMarginLatest == null ? 'neutral' : grossMarginLatest >= 40 ? 'positive' : grossMarginLatest >= 20 ? 'warning' : 'negative'
+  const ebitMarginTone: SignalTone =
+    ebitMarginLatest == null ? 'neutral' : ebitMarginLatest >= 20 ? 'positive' : ebitMarginLatest >= 10 ? 'warning' : 'negative'
+  const quarterlyRows: Array<{
+    label: string
+    type: 'currency' | 'percent'
+    valueFor: (entry: QuarterlyIncomeStatement) => number | null
+  }> = [
+    { label: 'Total Revenue', type: 'currency', valueFor: entry => entry.totalRevenue },
+    { label: 'Cost of Revenue', type: 'currency', valueFor: entry => entry.costOfRevenue },
+    { label: 'Gross Profit', type: 'currency', valueFor: entry => entry.grossProfit },
+    { label: 'Operating Expenses', type: 'currency', valueFor: entry => entry.totalOperatingExpenses },
+    { label: 'EBIT', type: 'currency', valueFor: entry => entry.ebit },
+    { label: 'Income Tax Expense', type: 'currency', valueFor: entry => entry.incomeTaxExpense },
+    { label: 'Net Income', type: 'currency', valueFor: entry => entry.netIncome },
+    { label: 'Gross Margin', type: 'percent', valueFor: entry => marginPct(entry.grossProfit, entry.totalRevenue) },
+    { label: 'EBIT Margin', type: 'percent', valueFor: entry => marginPct(entry.ebit, entry.totalRevenue) },
+    { label: 'Net Margin', type: 'percent', valueFor: entry => marginPct(entry.netIncome, entry.totalRevenue) },
+  ]
 
   function metricRow(label: string, val: string | number | undefined | null) {
     return (
@@ -1548,6 +1617,128 @@ export default function Research({ holdings = [] }: Props) {
                   </div>
                 )}
 
+              </div>
+            )}
+
+            {/* ── Quarterly ── */}
+            {tab === 'quarterly' && (
+              <div className="space-y-4 fade-in">
+                {quarterlyIncomeStatement.length > 0 ? (
+                  <>
+                    <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
+                      <div className="card">
+                        <div className="text-text-muted text-xs uppercase tracking-wider mb-1">Latest Quarter</div>
+                        <div className="text-text-primary text-lg font-semibold">{latestQuarter ? formatQuarterLabel(latestQuarter.quarterEnd) : 'N/A'}</div>
+                        <div className="text-text-muted text-xs mt-2">Most recent reported quarter from Yahoo Finance income statement history.</div>
+                      </div>
+
+                      <div className="card">
+                        <div className="text-text-muted text-xs uppercase tracking-wider mb-1">Revenue</div>
+                        <div className="text-text-primary text-lg font-semibold number-font">
+                          {formatStatementValue(latestQuarter?.totalRevenue, currencySymbol)}
+                        </div>
+                        <div className="flex gap-2 mt-2 flex-wrap">
+                          <span className={`px-2 py-0.5 rounded-lg border text-[11px] font-medium ${SIGNAL_TONE_STYLE[growthTone(revenueQoQ)]}`}>
+                            QoQ {formatDelta(revenueQoQ)}
+                          </span>
+                          <span className={`px-2 py-0.5 rounded-lg border text-[11px] font-medium ${SIGNAL_TONE_STYLE[growthTone(revenueYoY)]}`}>
+                            YoY {formatDelta(revenueYoY)}
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="card">
+                        <div className="text-text-muted text-xs uppercase tracking-wider mb-1">Net Income</div>
+                        <div className="text-text-primary text-lg font-semibold number-font">
+                          {formatStatementValue(latestQuarter?.netIncome, currencySymbol)}
+                        </div>
+                        <div className="flex gap-2 mt-2 flex-wrap">
+                          <span className={`px-2 py-0.5 rounded-lg border text-[11px] font-medium ${SIGNAL_TONE_STYLE[growthTone(netIncomeQoQ)]}`}>
+                            QoQ {formatDelta(netIncomeQoQ)}
+                          </span>
+                          <span className={`px-2 py-0.5 rounded-lg border text-[11px] font-medium ${SIGNAL_TONE_STYLE[growthTone(netIncomeYoY)]}`}>
+                            YoY {formatDelta(netIncomeYoY)}
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="card">
+                        <div className="text-text-muted text-xs uppercase tracking-wider mb-1">Margins</div>
+                        <div className="space-y-2 mt-2">
+                          <div className="flex items-center justify-between gap-3">
+                            <span className="text-text-secondary text-sm">Gross</span>
+                            <span className={`px-2 py-0.5 rounded-lg border text-[11px] font-medium ${SIGNAL_TONE_STYLE[grossMarginTone]}`}>
+                              {grossMarginLatest != null ? `${grossMarginLatest.toFixed(1)}%` : 'N/A'}
+                            </span>
+                          </div>
+                          <div className="flex items-center justify-between gap-3">
+                            <span className="text-text-secondary text-sm">EBIT</span>
+                            <span className={`px-2 py-0.5 rounded-lg border text-[11px] font-medium ${SIGNAL_TONE_STYLE[ebitMarginTone]}`}>
+                              {ebitMarginLatest != null ? `${ebitMarginLatest.toFixed(1)}%` : 'N/A'}
+                            </span>
+                          </div>
+                          <div className="flex items-center justify-between gap-3">
+                            <span className="text-text-secondary text-sm">Net</span>
+                            <span className="text-text-primary text-sm font-medium number-font">
+                              {netMarginLatest != null ? `${netMarginLatest.toFixed(1)}%` : 'N/A'}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="card">
+                      <div className="flex items-start justify-between gap-4 flex-wrap mb-4">
+                        <div>
+                          <h3 className="font-semibold text-text-primary">Quarterly Income Statement</h3>
+                          <p className="text-text-muted text-xs mt-1">
+                            QoQ compares with the previous quarter. YoY compares with the same quarter last year when enough history exists.
+                          </p>
+                        </div>
+                        <div className="text-text-muted text-xs">
+                          Showing the latest {quarterlyColumns.length} reported quarter{quarterlyColumns.length === 1 ? '' : 's'}
+                        </div>
+                      </div>
+
+                      <div className="overflow-x-auto">
+                        <table className="w-full min-w-[840px]">
+                          <thead>
+                            <tr className="border-b border-bg-border">
+                              <th className="py-3 px-3 text-left text-xs font-medium text-text-muted uppercase tracking-wider">Metric</th>
+                              {quarterlyColumns.map(entry => (
+                                <th key={entry.quarterEnd} className="py-3 px-3 text-right text-xs font-medium text-text-muted uppercase tracking-wider">
+                                  {formatQuarterLabel(entry.quarterEnd)}
+                                </th>
+                              ))}
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {quarterlyRows.map(row => (
+                              <tr key={row.label} className="border-b border-bg-border/50 hover:bg-bg-hover/30 transition-colors">
+                                <td className="py-3 px-3 text-text-secondary text-sm font-medium">{row.label}</td>
+                                {quarterlyColumns.map(entry => {
+                                  const value = row.valueFor(entry)
+                                  const displayValue = row.type === 'percent'
+                                    ? (value != null ? `${value.toFixed(1)}%` : 'N/A')
+                                    : formatStatementValue(value, currencySymbol)
+                                  return (
+                                    <td key={`${row.label}-${entry.quarterEnd}`} className="py-3 px-3 text-right text-sm number-font text-text-primary">
+                                      {displayValue}
+                                    </td>
+                                  )
+                                })}
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+                  </>
+                ) : (
+                  <div className="card text-center py-12 text-text-muted">
+                    Quarterly income statement data is not available for this symbol right now.
+                  </div>
+                )}
               </div>
             )}
 
