@@ -11,7 +11,7 @@ export default defineConfig({
         changeOrigin: true,
       },
       '/callback': {
-        target: 'http://localhost:7655',
+        target: 'http://localhost:3001',
         changeOrigin: true,
       },
     },

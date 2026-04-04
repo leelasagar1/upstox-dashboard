@@ -18,6 +18,37 @@ export const getAllDecisions = () => api.get<Record<string, Decision>>('/decisio
 export const saveCredentials = (client_id: string, client_secret: string) => api.post('/save-credentials', { client_id, client_secret }).then(r => r.data)
 export const logout = () => api.post('/logout').then(r => r.data)
 
+export function isAuthError(error: unknown) {
+  if (!axios.isAxiosError(error)) return false
+  const payload = error.response?.data as { error?: string } | undefined
+  const message = typeof payload?.error === 'string' ? payload.error : error.message || ''
+  return error.response?.status === 401 || /re-?login|log in|unauthorized|not authenticated/i.test(message)
+}
+
+export function getApiErrorMessage(error: unknown, fallback = 'Something went wrong.') {
+  if (axios.isAxiosError(error)) {
+    const payload = error.response?.data as { error?: string } | undefined
+    const serverMessage = typeof payload?.error === 'string' ? payload.error : ''
+
+    if (isAuthError(error)) {
+      return 'Your Upstox session expired. Please log in again.'
+    }
+    if (!error.response) {
+      return 'Could not reach the API server on port 3001. Check that the backend is running.'
+    }
+    if (serverMessage) {
+      return serverMessage
+    }
+    return `Request failed with status ${error.response.status}.`
+  }
+
+  if (error instanceof Error && error.message) {
+    return error.message
+  }
+
+  return fallback
+}
+
 export async function getCandles(instrumentKey: string, interval: string, days: number): Promise<number[][]> {
   const to = new Date().toISOString().split('T')[0]
   const from = new Date(Date.now() - days * 86400000).toISOString().split('T')[0]
@@ -372,7 +403,7 @@ export const getNewsSentimentCache = (symbol: string) =>
 
 // ─── Chat ─────────────────────────────────────────────────────────────────────
 
-export const getChatHistory = () => api.get<ChatMessage[]>('/chat/history').then(r => r.data)
+export const getChatHistory = (limit = 60) => api.get<ChatMessage[]>(`/chat/history?limit=${encodeURIComponent(limit)}`).then(r => r.data)
 export const clearChatHistory = () => api.delete('/chat/history').then(r => r.data)
 
 export function fmtINR(n: number, decimals = 2): string {

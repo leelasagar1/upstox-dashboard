@@ -6,16 +6,24 @@ import type { AuthStatus } from '../types'
 interface Props {
   auth: AuthStatus
   onAuthChange: () => void
+  authMessage?: string
 }
 
-export default function Login({ auth, onAuthChange }: Props) {
+export default function Login({ auth, onAuthChange, authMessage = '' }: Props) {
   const [clientId, setClientId] = useState(auth.client_id || '')
   const [clientSecret, setClientSecret] = useState('')
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(false)
   const [error, setError] = useState('')
+  const callbackUrl = auth.oauth_callback_url || 'http://localhost:3001/api/callback'
 
-  const loginUrl = `https://api.upstox.com/v2/login/authorization/dialog?response_type=code&client_id=${encodeURIComponent(clientId)}&redirect_uri=${encodeURIComponent('http://localhost:7655/callback')}`
+  function maskClientId(value: string | null) {
+    if (!value) return ''
+    if (value.length <= 8) return value
+    return `${value.slice(0, 4)}••••${value.slice(-4)}`
+  }
+
+  const loginUrl = `https://api.upstox.com/v2/login/authorization/dialog?response_type=code&client_id=${encodeURIComponent(clientId)}&redirect_uri=${encodeURIComponent(callbackUrl)}`
 
   async function handleSave() {
     if (!clientId.trim() || !clientSecret.trim()) {
@@ -67,6 +75,11 @@ export default function Login({ auth, onAuthChange }: Props) {
           <div className="space-y-3">
             <div>
               <label className="text-text-muted text-xs uppercase tracking-wider mb-1 block">Client ID</label>
+              {auth.client_id && (
+                <p className="text-text-muted text-xs mb-1.5">
+                  Saved locally: <span className="font-mono text-text-secondary">{maskClientId(auth.client_id)}</span>
+                </p>
+              )}
               <input
                 value={clientId}
                 onChange={e => setClientId(e.target.value)}
@@ -88,6 +101,13 @@ export default function Login({ auth, onAuthChange }: Props) {
             {error && (
               <div className="flex items-center gap-2 text-accent-red text-xs">
                 <AlertCircle size={13} /> {error}
+              </div>
+            )}
+
+            {authMessage && (
+              <div className="flex items-start gap-2 text-accent-red text-xs">
+                <AlertCircle size={13} className="mt-0.5 shrink-0" />
+                <span>{authMessage}</span>
               </div>
             )}
 
@@ -117,6 +137,12 @@ export default function Login({ auth, onAuthChange }: Props) {
           <p className="text-text-secondary text-sm mb-4">
             You'll be redirected to Upstox to authorise this dashboard. After login, you'll be brought back automatically.
           </p>
+          <p className="text-text-muted text-xs mb-4">
+            Use this redirect URL in your Upstox app settings: <span className="font-mono text-text-secondary">{callbackUrl}</span>
+          </p>
+          <p className="text-text-muted text-xs mb-4 -mt-2">
+            This must match exactly in Upstox, including <span className="font-mono text-text-secondary">localhost</span> vs <span className="font-mono text-text-secondary">127.0.0.1</span> and the full <span className="font-mono text-text-secondary">/api/callback</span> path.
+          </p>
           <a
             href={loginUrl}
             className="flex items-center justify-center gap-2 bg-accent-purple hover:bg-accent-purple/80 text-white rounded-xl py-3 font-medium text-sm transition-colors"
@@ -127,7 +153,10 @@ export default function Login({ auth, onAuthChange }: Props) {
         </div>
 
         <p className="text-text-muted text-xs text-center">
-          Your credentials are stored locally on your machine only.
+          Credentials are stored locally in <span className="font-mono text-text-secondary">~/.hermes/dashboard/upstox_creds.json</span> on this machine.
+        </p>
+        <p className="text-text-muted text-xs text-center -mt-2">
+          That is convenient for a personal setup, but it is still local plain-text storage, so avoid using a shared computer.
         </p>
       </div>
     </div>

@@ -27,6 +27,8 @@ export default function Watchlist() {
   const [quotes, setQuotes] = useState<Record<string, QuoteSnap>>({})
   const [loading, setLoading] = useState(true)
   const [quotesLoading, setQuotesLoading] = useState(false)
+  const [pageError, setPageError] = useState('')
+  const [actionError, setActionError] = useState('')
 
   const [query, setQuery] = useState('')
   const [results, setResults] = useState<Array<{ symbol: string; name: string; exchange: string }>>([])
@@ -35,16 +37,20 @@ export default function Watchlist() {
 
   async function loadItems() {
     setLoading(true)
+    setPageError('')
     try {
       const list = await getWatchlist()
       setItems(list)
-    } catch {}
+    } catch {
+      setPageError('Could not load your watchlist right now. Please try again.')
+    }
     setLoading(false)
   }
 
   async function loadQuotes(list: WatchlistItem[]) {
     if (list.length === 0) return
     setQuotesLoading(true)
+    setActionError('')
     const settled = await Promise.allSettled(list.map(item => fetchQuoteSummary(item.symbol)))
     const snap: Record<string, QuoteSnap> = {}
     settled.forEach((r, i) => {
@@ -60,6 +66,9 @@ export default function Watchlist() {
       }
     })
     setQuotes(snap)
+    if (settled.every(result => result.status === 'rejected')) {
+      setActionError('Prices are temporarily unavailable. You can still open research pages from the watchlist.')
+    }
     setQuotesLoading(false)
   }
 
@@ -82,25 +91,49 @@ export default function Watchlist() {
   async function addItem(symbol: string, name: string) {
     if (items.some(i => i.symbol === symbol)) return
     setAdding(symbol)
+    setActionError('')
     try {
       await addToWatchlist(symbol, name)
       setItems(prev => [{ symbol, name, added_at: new Date().toISOString() }, ...prev])
       setQuery('')
       setResults([])
-    } catch {}
+    } catch {
+      setActionError(`Could not add ${symbol} to your watchlist. Please try again.`)
+    }
     setAdding(null)
   }
 
   async function removeItem(symbol: string) {
+    setActionError('')
     try {
       await removeFromWatchlist(symbol)
       setItems(prev => prev.filter(i => i.symbol !== symbol))
       setQuotes(prev => { const q = { ...prev }; delete q[symbol]; return q })
-    } catch {}
+    } catch {
+      setActionError(`Could not remove ${symbol} from your watchlist. Please try again.`)
+    }
   }
 
   return (
     <div className="space-y-6 fade-in">
+      {pageError && (
+        <div className="flex items-start justify-between gap-3 bg-accent-red/10 border border-accent-red/20 rounded-xl p-4">
+          <p className="text-accent-red text-sm">{pageError}</p>
+          <button
+            onClick={loadItems}
+            className="text-xs text-accent-red hover:text-accent-red/80 underline underline-offset-2"
+          >
+            Retry
+          </button>
+        </div>
+      )}
+
+      {actionError && !pageError && (
+        <div className="bg-accent-yellow/10 border border-accent-yellow/20 rounded-xl p-4 text-accent-yellow text-sm">
+          {actionError}
+        </div>
+      )}
+
       {/* Header */}
       <div className="flex items-start justify-between flex-wrap gap-4">
         <div>

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { TrendingUp, TrendingDown, DollarSign, RefreshCw, ArrowUpRight, Wallet, AlertCircle } from 'lucide-react'
-import { getHoldings, getPositions, getFunds, fmtINR, fmtINRFull, fmtPct } from '../api'
+import { getHoldings, getPositions, getFunds, fmtINR, fmtINRFull, fmtPct, getApiErrorMessage, isAuthError, logout } from '../api'
 import type { Holding, Position, Funds } from '../types'
 import PortfolioSummaryBar from '../components/PortfolioSummary'
 import AllocationChart from '../components/AllocationChart'
@@ -34,26 +34,45 @@ export default function Portfolio() {
   const [funds, setFunds] = useState<Funds | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const [sessionExpired, setSessionExpired] = useState(false)
+  const [reauthenticating, setReauthenticating] = useState(false)
   const [tab, setTab] = useState<'holdings' | 'positions'>('holdings')
   const navigate = useNavigate()
 
   async function load() {
     setLoading(true)
     setError('')
+    setSessionExpired(false)
+    let authFailed = false
     try {
       const [h, p] = await Promise.all([getHoldings(), getPositions()])
       setHoldings(Array.isArray(h) ? h : [])
       setPositions(Array.isArray(p) ? p : [])
     } catch (e) {
-      setError('Failed to load portfolio data. Is the API server running on port 3001?')
+      authFailed = isAuthError(e)
+      setSessionExpired(authFailed)
+      setError(getApiErrorMessage(e, 'Failed to load portfolio data.'))
     } finally {
       setLoading(false)
     }
     // Funds load independently — failure won't block the portfolio
-    getFunds().then(setFunds).catch(() => {})
+    if (!authFailed) {
+      getFunds().then(setFunds).catch(() => {})
+    }
   }
 
   useEffect(() => { load() }, [])
+
+  async function handleReconnect() {
+    setReauthenticating(true)
+    try {
+      await logout()
+    } catch {
+      // Reloading still lets the app fall back to the login flow.
+    } finally {
+      window.location.href = '/'
+    }
+  }
 
   const totalInvested = holdings.reduce((s, h) => s + h.average_price * h.quantity, 0)
   const totalCurrent = holdings.reduce((s, h) => s + h.last_price * h.quantity, 0)
@@ -87,7 +106,18 @@ export default function Portfolio() {
       {error && (
         <div className="flex items-start gap-3 bg-accent-red/10 border border-accent-red/20 rounded-xl p-4">
           <AlertCircle size={16} className="text-accent-red mt-0.5 shrink-0" />
-          <p className="text-accent-red text-sm">{error}</p>
+          <div className="flex-1">
+            <p className="text-accent-red text-sm">{error}</p>
+            {sessionExpired && (
+              <button
+                onClick={handleReconnect}
+                disabled={reauthenticating}
+                className="mt-3 text-xs text-accent-red hover:text-accent-red/80 transition-colors disabled:opacity-60"
+              >
+                {reauthenticating ? 'Opening login…' : 'Clear session and log in again'}
+              </button>
+            )}
+          </div>
         </div>
       )}
 

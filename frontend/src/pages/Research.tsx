@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import {
   Search, TrendingUp, TrendingDown, Sparkles, BookMarked, Save,
-  AlertCircle, ExternalLink, Globe, RefreshCw, X, Star,
+  AlertCircle, ExternalLink, Globe, RefreshCw, X, Star, Target, Scale, CalendarClock, Wallet,
 } from 'lucide-react'
 import {
   fetchQuoteSummary, fetchHistoricalPrices, fetchAISummary, fetchLTOutlook,
@@ -11,7 +11,7 @@ import {
   getWatchlist, addToWatchlist, removeFromWatchlist, getAICache, getNewsSentimentCache, getLTOutlookCache,
   type AISummary,
 } from '../api'
-import type { Tab, StockQuote, FundamentalData, RecommendationTrend, HistoricalPrice, TimeRange, LongTermOutlook, NewsItem, NewsSentiment, CompanyProfile, WatchlistItem } from '../types'
+import type { Tab, StockQuote, FundamentalData, RecommendationTrend, HistoricalPrice, TimeRange, LongTermOutlook, NewsItem, NewsSentiment, CompanyProfile, WatchlistItem, Decision } from '../types'
 import {
   AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer, BarChart, Bar,
 } from 'recharts'
@@ -257,6 +257,55 @@ const VERDICT_STYLE = {
   SELL: { bg: 'bg-accent-red/10', text: 'text-accent-red', border: 'border-accent-red/30' },
 }
 
+const SIGNAL_TONE_STYLE = {
+  positive: 'bg-accent-green/10 border-accent-green/20 text-accent-green',
+  warning: 'bg-accent-yellow/10 border-accent-yellow/20 text-accent-yellow',
+  negative: 'bg-accent-red/10 border-accent-red/20 text-accent-red',
+  neutral: 'bg-bg-hover border-bg-border text-text-secondary',
+} as const
+
+type SignalTone = keyof typeof SIGNAL_TONE_STYLE
+
+const EMPTY_DECISION: Omit<Decision, 'updated_at'> = {
+  action: '',
+  thesis: '',
+  triggers: '',
+  notes: '',
+  buy_below: '',
+  trim_above: '',
+  thesis_break: '',
+  next_review_date: '',
+}
+
+function parsePriceLevel(value: string): number | null {
+  const normalized = value.replace(/[^0-9.]/g, '')
+  if (!normalized) return null
+  const parsed = Number(normalized)
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : null
+}
+
+function pctToTarget(current: number, target: number): number {
+  if (!current || !target) return 0
+  return ((target - current) / current) * 100
+}
+
+function formatMoney(value: number, currencySymbol: string): string {
+  return `${currencySymbol}${value.toFixed(2)}`
+}
+
+function formatReviewDate(dateStr: string): string {
+  if (!dateStr) return 'Not set'
+  return new Date(`${dateStr}T00:00:00`).toLocaleDateString('en-IN', { month: 'short', day: 'numeric', year: 'numeric' })
+}
+
+function actionTone(action: string): keyof typeof SIGNAL_TONE_STYLE {
+  const lower = action.toLowerCase()
+  if (/(buy|add|accumulate|initiate)/.test(lower)) return 'positive'
+  if (/(trim|sell|exit|reduce|avoid)/.test(lower)) return 'negative'
+  if (/(hold|wait|review)/.test(lower)) return 'warning'
+  return 'neutral'
+}
+
 interface Props {
   holdings?: import('../types').Holding[]
 }
@@ -281,7 +330,9 @@ export default function Research({ holdings = [] }: Props) {
   const [range, setRange] = useState<TimeRange>('1Y')
   const [loading, setLoading] = useState(false)
   const [priceLoading, setPriceLoading] = useState(false)
+  const [priceError, setPriceError] = useState('')
   const [error, setError] = useState('')
+  const [searchFeedback, setSearchFeedback] = useState('')
 
   // Tab
   const [tab, setTab] = useState<Tab>('overview')
@@ -296,10 +347,12 @@ export default function Research({ holdings = [] }: Props) {
   // Watchlist
   const [watchlist, setWatchlist] = useState<WatchlistItem[]>([])
   const [watchlistLoading, setWatchlistLoading] = useState(false)
+  const [watchlistError, setWatchlistError] = useState('')
 
   // Company Profile
   const [companyProfile, setCompanyProfile] = useState<CompanyProfile | null>(null)
   const [profileLoading, setProfileLoading] = useState(false)
+  const [profileError, setProfileError] = useState('')
 
   // News & Sentiment
   const [news, setNews] = useState<NewsItem[]>([])
@@ -308,6 +361,7 @@ export default function Research({ holdings = [] }: Props) {
   const [sentiment, setSentiment] = useState<NewsSentiment | null>(null)
   const [sentimentLoading, setSentimentLoading] = useState(false)
   const [sentimentFetchedAt, setSentimentFetchedAt] = useState<string | null>(null)
+  const [sentimentError, setSentimentError] = useState('')
 
   // Long-Term Outlook
   const [ltLoading, setLtLoading] = useState(false)
@@ -317,9 +371,11 @@ export default function Research({ holdings = [] }: Props) {
   const [ltCacheFetchedAt, setLtCacheFetchedAt] = useState<string | null>(null)
 
   // Decision
-  const [decision, setDecision] = useState({ action: '', thesis: '', triggers: '', notes: '' })
+  const [decision, setDecision] = useState<Omit<Decision, 'updated_at'>>(EMPTY_DECISION)
+  const [decisionUpdatedAt, setDecisionUpdatedAt] = useState('')
   const [savingDecision, setSavingDecision] = useState(false)
   const [savedDecision, setSavedDecision] = useState(false)
+  const [decisionError, setDecisionError] = useState('')
 
   async function loadData(sym: string) {
     setLoading(true)
@@ -333,8 +389,13 @@ export default function Research({ holdings = [] }: Props) {
     setNews([])
     setSentiment(null)
     setSentimentFetchedAt(null)
+    setSentimentError('')
     setNewsError('')
     setCompanyProfile(null)
+    setProfileError('')
+    setWatchlistError('')
+    setDecisionError('')
+    setDecisionUpdatedAt('')
     try {
       const { quote: q, fundamentals: f, recommendations: r } = await fetchQuoteSummary(sym)
       setQuote(q)
@@ -350,19 +411,41 @@ export default function Research({ holdings = [] }: Props) {
 
   async function loadPrices(sym: string, r: TimeRange) {
     setPriceLoading(true)
+    setPriceError('')
     try {
       const data = await fetchHistoricalPrices(sym, r)
       setPrices(data)
-    } catch {}
+    } catch {
+      setPriceError('Price history could not be loaded for this symbol right now.')
+    }
     setPriceLoading(false)
   }
 
   async function loadDecision(nseSym: string) {
+    setDecisionError('')
     try {
       const d = await getDecision(nseSym)
-      if (d) setDecision({ action: d.action || '', thesis: d.thesis || '', triggers: d.triggers || '', notes: d.notes || '' })
-      else setDecision({ action: '', thesis: '', triggers: '', notes: '' })
-    } catch {}
+      if (d) {
+        setDecision({
+          action: d.action || '',
+          thesis: d.thesis || '',
+          triggers: d.triggers || '',
+          notes: d.notes || '',
+          buy_below: d.buy_below || '',
+          trim_above: d.trim_above || '',
+          thesis_break: d.thesis_break || '',
+          next_review_date: d.next_review_date || '',
+        })
+        setDecisionUpdatedAt(d.updated_at || '')
+      } else {
+        setDecision(EMPTY_DECISION)
+        setDecisionUpdatedAt('')
+      }
+    } catch {
+      setDecision(EMPTY_DECISION)
+      setDecisionUpdatedAt('')
+      setDecisionError('Saved decision notes could not be loaded for this stock.')
+    }
   }
 
   function selectSymbol(yahooSym: string) {
@@ -370,6 +453,7 @@ export default function Research({ holdings = [] }: Props) {
     setSearch('')
     setSearchResults([])
     setSearchOpen(false)
+    setSearchFeedback('')
     const nseSym = yahooSym.replace(/\.(NS|BO)$/, '')
     navigate(`/research/${nseSym}`, { replace: true })
     loadData(yahooSym)
@@ -404,9 +488,10 @@ export default function Research({ holdings = [] }: Props) {
   useEffect(() => {
     if (tab === 'overview' && activeSymbol && !companyProfile && !profileLoading) {
       setProfileLoading(true)
+      setProfileError('')
       fetchCompanyProfile(activeSymbol)
         .then(setCompanyProfile)
-        .catch(() => {})
+        .catch(() => setProfileError('Company profile data is temporarily unavailable.'))
         .finally(() => setProfileLoading(false))
     }
   }, [tab, activeSymbol])
@@ -441,7 +526,8 @@ export default function Research({ holdings = [] }: Props) {
   // Load watchlist on symbol change
   useEffect(() => {
     if (!activeSymbol) return
-    getWatchlist().then(setWatchlist).catch(() => {})
+    setWatchlistError('')
+    getWatchlist().then(setWatchlist).catch(() => setWatchlistError('Watchlist status is temporarily unavailable.'))
   }, [activeSymbol])
 
   const isWatching = watchlist.some(w => w.symbol === activeSymbol)
@@ -449,6 +535,7 @@ export default function Research({ holdings = [] }: Props) {
   async function toggleWatchlist() {
     if (!activeSymbol || !quote) return
     setWatchlistLoading(true)
+    setWatchlistError('')
     try {
       if (isWatching) {
         await removeFromWatchlist(activeSymbol)
@@ -457,20 +544,33 @@ export default function Research({ holdings = [] }: Props) {
         await addToWatchlist(activeSymbol, quote.longName || quote.shortName || activeSymbol)
         setWatchlist(prev => [...prev, { symbol: activeSymbol, name: quote.longName || quote.shortName || activeSymbol, added_at: new Date().toISOString() }])
       }
-    } catch {}
+    } catch {
+      setWatchlistError(`Could not update the watchlist for ${activeSymbol}.`)
+    }
     setWatchlistLoading(false)
   }
 
   // Debounced search
   useEffect(() => {
     clearTimeout(searchTimer.current)
-    if (!search.trim()) { setSearchResults([]); setSearchOpen(false); return }
+    if (!search.trim()) {
+      setSearchResults([])
+      setSearchOpen(false)
+      setSearchFeedback('')
+      return
+    }
     searchTimer.current = setTimeout(async () => {
+      setSearchFeedback('')
       try {
         const r = await fetchStockSearch(search)
         setSearchResults(r.slice(0, 8))
         setSearchOpen(r.length > 0)
-      } catch {}
+        if (r.length === 0) setSearchFeedback('No matches found. Try adding .NS or .BO to the symbol.')
+      } catch {
+        setSearchResults([])
+        setSearchOpen(false)
+        setSearchFeedback('Search is temporarily unavailable.')
+      }
     }, 350)
     return () => clearTimeout(searchTimer.current)
   }, [search])
@@ -509,6 +609,7 @@ export default function Research({ holdings = [] }: Props) {
     setNewsError('')
     setSentiment(null)
     setSentimentFetchedAt(null)
+    setSentimentError('')
     try {
       const items = await fetchNews(sym)
       setNews(items)
@@ -519,7 +620,9 @@ export default function Research({ holdings = [] }: Props) {
           const { sentiment: s, fetchedAt } = await fetchNewsSentiment(sym, headlines)
           setSentiment(s)
           setSentimentFetchedAt(fetchedAt)
-        } catch {}
+        } catch {
+          setSentimentError('News loaded, but AI sentiment analysis is unavailable right now.')
+        }
         setSentimentLoading(false)
       }
     } catch (e: unknown) {
@@ -533,11 +636,14 @@ export default function Research({ holdings = [] }: Props) {
     setSentimentLoading(true)
     setSentiment(null)
     setSentimentFetchedAt(null)
+    setSentimentError('')
     try {
       const { sentiment: s, fetchedAt } = await fetchNewsSentiment(activeSymbol, news.map(n => n.title))
       setSentiment(s)
       setSentimentFetchedAt(fetchedAt)
-    } catch {}
+    } catch {
+      setSentimentError('Could not re-analyze sentiment right now.')
+    }
     setSentimentLoading(false)
   }
 
@@ -563,17 +669,146 @@ export default function Research({ holdings = [] }: Props) {
     const nseSym = activeSymbol.replace(/\.(NS|BO)$/, '') || urlSymbol || ''
     if (!nseSym) return
     setSavingDecision(true)
+    setDecisionError('')
     try {
-      await saveDecisionApi(nseSym, decision)
+      const saved = await saveDecisionApi(nseSym, decision)
+      setDecisionUpdatedAt(saved.updated_at || new Date().toISOString())
       setSavedDecision(true)
       setTimeout(() => setSavedDecision(false), 2000)
-    } catch {}
+    } catch {
+      setDecisionError(`Could not save your notes for ${nseSym}. Please try again.`)
+    }
     setSavingDecision(false)
   }
 
   const priceChange = prices.length >= 2 ? prices[prices.length - 1].close - prices[0].close : 0
   const chartColor = priceChange >= 0 ? '#22c55e' : '#f43f5e'
   const currencySymbol = quote?.currency === 'INR' ? '₹' : '$'
+  const activeHoldingSymbol = activeSymbol.replace(/\.(NS|BO)$/, '')
+  const currentHolding = holdings.find(h => h.trading_symbol === activeHoldingSymbol)
+  const portfolioCurrentValue = holdings.reduce((sum, holding) => sum + (holding.last_price * holding.quantity), 0)
+  const holdingWeight = currentHolding && portfolioCurrentValue > 0
+    ? ((currentHolding.last_price * currentHolding.quantity) / portfolioCurrentValue) * 100
+    : null
+  const holdingReturnPct = currentHolding && currentHolding.average_price > 0
+    ? ((currentHolding.last_price - currentHolding.average_price) / currentHolding.average_price) * 100
+    : null
+  const scoreItems = fundamentals ? computeScorecard(fundamentals) : []
+  const passCount = scoreItems.filter(item => item.status === 'pass').length
+  const failCount = scoreItems.filter(item => item.status === 'fail').length
+  const scoreTone: SignalTone =
+    scoreItems.length === 0 ? 'neutral' : passCount / scoreItems.length >= 0.6 ? 'positive' : failCount / scoreItems.length >= 0.3 ? 'negative' : 'warning'
+  const analystTone: SignalTone =
+    !fundamentals?.recommendationKey ? 'neutral'
+      : ['buy', 'strong_buy'].includes(fundamentals.recommendationKey) ? 'positive'
+      : ['sell', 'underperform'].includes(fundamentals.recommendationKey) ? 'negative'
+      : 'warning'
+  const aiTone: SignalTone =
+    !aiSummary ? 'neutral' : ['BUY_MORE', 'INITIATE'].includes(aiSummary.verdict) ? 'positive' : ['TRIM', 'SELL'].includes(aiSummary.verdict) ? 'negative' : 'warning'
+  const ltTone: SignalTone =
+    !ltOutlook ? 'neutral' : ['STRONG_BUY', 'BUY'].includes(ltOutlook.verdict) ? 'positive' : ['SELL', 'AVOID'].includes(ltOutlook.verdict) ? 'negative' : 'warning'
+  const sentimentTone: SignalTone =
+    !sentiment ? 'neutral' : sentiment.overallSentiment === 'BULLISH' ? 'positive' : sentiment.overallSentiment === 'BEARISH' ? 'negative' : 'warning'
+  const decisionActionTone = actionTone(decision.action)
+  const snapshotSignals: Array<{ label: string; value: string; tone: SignalTone; detail: string }> = [
+    {
+      label: 'Fundamentals',
+      value: scoreItems.length ? `${passCount}/${scoreItems.length} pass` : 'Waiting',
+      tone: scoreTone,
+      detail: scoreItems.length ? `${Math.round((passCount / scoreItems.length) * 100)}% of quality checks passed` : 'Load fundamentals to score quality',
+    },
+    {
+      label: 'AI View',
+      value: aiSummary ? aiSummary.verdictLabel : 'Not generated',
+      tone: aiTone,
+      detail: aiSummary ? `Future score ${aiSummary.futureScore}/10` : 'Run AI Analysis for a scenario-based view',
+    },
+    {
+      label: 'Long-Term',
+      value: ltOutlook ? ltOutlook.verdictLabel : 'Not generated',
+      tone: ltTone,
+      detail: ltOutlook ? `${ltOutlook.conviction} conviction over ${ltOutlook.horizon}` : 'Generate Long-Term Outlook for 3-5 year framing',
+    },
+    {
+      label: 'Analysts',
+      value: fundamentals?.recommendationKey ? fundamentals.recommendationKey.replace(/_/g, ' ') : 'No consensus',
+      tone: analystTone,
+      detail: fundamentals?.numberOfAnalystOpinions ? `${fundamentals.numberOfAnalystOpinions} analyst opinions` : 'Analyst coverage is limited',
+    },
+    {
+      label: 'News',
+      value: sentiment ? sentiment.overallSentiment : 'Not analyzed',
+      tone: sentimentTone,
+      detail: sentiment ? `${sentiment.confidence} confidence from recent headlines` : 'Open News tab to pull headline sentiment',
+    },
+    {
+      label: 'Position',
+      value: currentHolding ? 'In portfolio' : isWatching ? 'Watching' : 'Not owned',
+      tone: currentHolding ? 'warning' : isWatching ? 'neutral' : 'neutral',
+      detail: currentHolding && holdingWeight != null
+        ? `${holdingWeight.toFixed(1)}% of portfolio · ${holdingReturnPct != null ? fmtPct(holdingReturnPct) : '—'} return`
+        : isWatching ? 'Tracked on your watchlist' : 'No current position in portfolio',
+    },
+  ]
+  const positiveSignals = snapshotSignals.filter(signal => signal.tone === 'positive').length
+  const negativeSignals = snapshotSignals.filter(signal => signal.tone === 'negative').length
+  const warningSignals = snapshotSignals.filter(signal => signal.tone === 'warning').length
+  const snapshotTone: SignalTone =
+    positiveSignals >= 4 && negativeSignals === 0 ? 'positive'
+      : negativeSignals >= 3 ? 'negative'
+      : positiveSignals >= 2 && negativeSignals >= 2 ? 'warning'
+      : warningSignals >= 3 ? 'warning'
+      : 'neutral'
+  const snapshotHeadline =
+    snapshotTone === 'positive' ? 'Bullish setup' :
+    snapshotTone === 'negative' ? 'High caution' :
+    snapshotTone === 'warning' ? 'Conflicting signals' :
+    'Needs more evidence'
+  const snapshotSummary =
+    snapshotTone === 'positive' ? 'Most signals are lining up positively, but position sizing and entry discipline still matter.' :
+    snapshotTone === 'negative' ? 'Several important signals are weak. This setup needs extra caution before adding exposure.' :
+    snapshotTone === 'warning' ? 'Some parts of the story look attractive while others disagree, so this needs a sharper thesis and trigger plan.' :
+    'The available research is still incomplete. Use the remaining tabs to improve conviction before acting.'
+  const conflictingSignals: string[] = []
+  if (aiSummary && ltOutlook && ((aiTone === 'positive' && ltTone === 'negative') || (aiTone === 'negative' && ltTone === 'positive'))) {
+    conflictingSignals.push(`AI view says ${aiSummary.verdictLabel}, while long-term outlook says ${ltOutlook.verdictLabel}.`)
+  }
+  if (sentiment && ((sentimentTone === 'positive' && analystTone === 'negative') || (sentimentTone === 'negative' && analystTone === 'positive'))) {
+    conflictingSignals.push(`Recent news sentiment is ${sentiment.overallSentiment.toLowerCase()}, but analyst consensus points the other way.`)
+  }
+  if (currentHolding && holdingWeight != null && holdingWeight >= 15) {
+    conflictingSignals.push(`This is already a ${holdingWeight.toFixed(1)}% position, so even a good setup may still need sizing discipline.`)
+  }
+  const downsideCandidates = [aiSummary?.priceTargets?.bear, fundamentals?.targetLowPrice].filter((value): value is number => typeof value === 'number' && value > 0)
+  const baseCandidates = [aiSummary?.priceTargets?.base, fundamentals?.targetMeanPrice].filter((value): value is number => typeof value === 'number' && value > 0)
+  const upsideCandidates = [aiSummary?.priceTargets?.bull, fundamentals?.targetHighPrice].filter((value): value is number => typeof value === 'number' && value > 0)
+  const downsideTarget = downsideCandidates.length ? Math.min(...downsideCandidates) : null
+  const baseTarget = baseCandidates.length ? baseCandidates[0] : null
+  const upsideTarget = upsideCandidates.length ? Math.max(...upsideCandidates) : null
+  const downsidePct = quote && downsideTarget ? pctToTarget(quote.regularMarketPrice, downsideTarget) : null
+  const basePct = quote && baseTarget ? pctToTarget(quote.regularMarketPrice, baseTarget) : null
+  const upsidePct = quote && upsideTarget ? pctToTarget(quote.regularMarketPrice, upsideTarget) : null
+  const rewardRiskRatio = basePct != null && downsidePct != null && basePct > 0 && downsidePct < 0
+    ? basePct / Math.abs(downsidePct)
+    : null
+  const buyBelowLevel = parsePriceLevel(decision.buy_below)
+  const trimAboveLevel = parsePriceLevel(decision.trim_above)
+  const trackerStatus =
+    quote && buyBelowLevel && quote.regularMarketPrice <= buyBelowLevel ? { label: 'Entry zone reached', tone: 'positive' as const } :
+    quote && trimAboveLevel && quote.regularMarketPrice >= trimAboveLevel ? { label: 'Trim zone reached', tone: 'negative' as const } :
+    decision.next_review_date && new Date(`${decision.next_review_date}T00:00:00`) < new Date() ? { label: 'Review overdue', tone: 'warning' as const } :
+    decision.action ? { label: decision.action, tone: decisionActionTone } :
+    { label: 'No decision plan saved yet', tone: 'neutral' as const }
+  const hasDecisionPlan = Boolean(
+    decision.action ||
+    decision.thesis ||
+    decision.triggers ||
+    decision.notes ||
+    decision.buy_below ||
+    decision.trim_above ||
+    decision.thesis_break ||
+    decision.next_review_date
+  )
 
   function metricRow(label: string, val: string | number | undefined | null) {
     return (
@@ -597,7 +832,7 @@ export default function Research({ holdings = [] }: Props) {
             className="bg-transparent text-text-primary text-sm placeholder-text-muted outline-none flex-1"
           />
           {search && (
-            <button onClick={() => { setSearch(''); setSearchResults([]); setSearchOpen(false) }}
+            <button onClick={() => { setSearch(''); setSearchResults([]); setSearchOpen(false); setSearchFeedback('') }}
               className="text-text-muted hover:text-text-primary transition-colors">
               <X size={13} />
             </button>
@@ -619,6 +854,11 @@ export default function Research({ holdings = [] }: Props) {
               </button>
             ))}
           </div>
+        )}
+        {searchFeedback && (
+          <p className={`mt-2 text-xs ${searchFeedback.startsWith('No matches') ? 'text-text-muted' : 'text-accent-yellow'}`}>
+            {searchFeedback}
+          </p>
         )}
       </div>
 
@@ -722,6 +962,9 @@ export default function Research({ holdings = [] }: Props) {
                   <Star size={12} fill={isWatching ? 'currentColor' : 'none'} />
                   {isWatching ? 'Watching' : 'Watch'}
                 </button>
+                {watchlistError && (
+                  <p className="text-accent-yellow text-[11px] max-w-[220px] text-right leading-relaxed">{watchlistError}</p>
+                )}
                 <div className="text-right">
                   <div className="text-3xl font-bold text-text-primary number-font">
                     {currencySymbol}{quote.regularMarketPrice?.toFixed(2) ?? '—'}
@@ -809,8 +1052,18 @@ export default function Research({ holdings = [] }: Props) {
                   </AreaChart>
                 </ResponsiveContainer>
               ) : (
-                <div className="flex items-center justify-center h-full text-text-muted text-sm">
-                  No price data available
+                <div className="flex flex-col items-center justify-center h-full text-center">
+                  <p className={`text-sm ${priceError ? 'text-accent-yellow' : 'text-text-muted'}`}>
+                    {priceError || 'No price data available'}
+                  </p>
+                  {activeSymbol && (
+                    <button
+                      onClick={() => loadPrices(activeSymbol, range)}
+                      className="mt-3 text-xs text-accent-blue hover:text-accent-blue/80 transition-colors"
+                    >
+                      Retry price history
+                    </button>
+                  )}
                 </div>
               )}
             </div>
@@ -832,6 +1085,229 @@ export default function Research({ holdings = [] }: Props) {
             {/* ── Overview ── */}
             {tab === 'overview' && (
               <div className="space-y-4 fade-in">
+
+                <div className="card">
+                  <div className="flex items-start justify-between gap-4 flex-wrap mb-4">
+                    <div>
+                      <div className="text-text-muted text-xs uppercase tracking-wider mb-1">Decision Snapshot</div>
+                      <div className="flex items-center gap-3 flex-wrap">
+                        <span className={`px-3 py-1 rounded-xl border text-sm font-semibold ${SIGNAL_TONE_STYLE[snapshotTone]}`}>
+                          {snapshotHeadline}
+                        </span>
+                        {decision.action && (
+                          <span className={`px-3 py-1 rounded-xl border text-xs font-medium ${SIGNAL_TONE_STYLE[decisionActionTone]}`}>
+                            Your plan: {decision.action}
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-text-secondary text-sm mt-3 max-w-3xl leading-relaxed">{snapshotSummary}</p>
+                    </div>
+                    <button
+                      onClick={() => setTab('decision')}
+                      className="text-xs text-accent-blue hover:text-accent-blue/80 transition-colors"
+                    >
+                      Update thesis tracker
+                    </button>
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
+                    {snapshotSignals.map(signal => (
+                      <div key={signal.label} className="rounded-xl border border-bg-border bg-bg-hover/40 p-3">
+                        <div className="flex items-center justify-between gap-3 mb-1.5">
+                          <span className="text-text-muted text-xs uppercase tracking-wider">{signal.label}</span>
+                          <span className={`px-2 py-0.5 rounded-lg border text-[11px] font-medium ${SIGNAL_TONE_STYLE[signal.tone]}`}>
+                            {signal.value}
+                          </span>
+                        </div>
+                        <p className="text-text-secondary text-sm leading-relaxed">{signal.detail}</p>
+                      </div>
+                    ))}
+                  </div>
+
+                  {conflictingSignals.length > 0 && (
+                    <div className="mt-4 rounded-xl border border-accent-yellow/20 bg-accent-yellow/10 p-4">
+                      <div className="flex items-center gap-2 text-accent-yellow text-sm font-medium mb-2">
+                        <AlertCircle size={15} />
+                        Watch the conflicting signals
+                      </div>
+                      <div className="space-y-1.5">
+                        {conflictingSignals.map((item, index) => (
+                          <p key={index} className="text-accent-yellow text-sm leading-relaxed">{item}</p>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
+                  <div className="card">
+                    <div className="flex items-center gap-2 mb-4">
+                      <div className="w-8 h-8 rounded-lg bg-accent-blue/10 flex items-center justify-center">
+                        <Target size={15} className="text-accent-blue" />
+                      </div>
+                      <div>
+                        <h3 className="font-semibold text-text-primary">Risk / Reward</h3>
+                        <p className="text-text-muted text-xs">Frame upside, downside, and discipline around the current price</p>
+                      </div>
+                    </div>
+
+                    {quote && (downsideTarget || baseTarget || upsideTarget) ? (
+                      <div className="space-y-4">
+                        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                          {[
+                            { label: 'Conservative Floor', value: downsideTarget, pct: downsidePct, tone: downsidePct != null && downsidePct < 0 ? 'negative' : 'neutral', hint: 'AI bear / analyst low' },
+                            { label: 'Base Case', value: baseTarget, pct: basePct, tone: basePct != null && basePct > 0 ? 'positive' : 'warning', hint: 'AI base / analyst mean' },
+                            { label: 'Stretch Upside', value: upsideTarget, pct: upsidePct, tone: upsidePct != null && upsidePct > 0 ? 'positive' : 'neutral', hint: 'AI bull / analyst high' },
+                          ].map(target => (
+                            <div key={target.label} className="rounded-xl border border-bg-border bg-bg-hover/40 p-3">
+                              <div className="text-text-muted text-xs uppercase tracking-wider mb-1">{target.label}</div>
+                              <div className="text-text-primary font-semibold text-lg number-font">
+                                {target.value ? formatMoney(target.value, currencySymbol) : 'N/A'}
+                              </div>
+                              <div className={`text-sm number-font mt-1 ${target.tone === 'positive' ? 'text-accent-green' : target.tone === 'negative' ? 'text-accent-red' : 'text-text-muted'}`}>
+                                {target.pct != null ? fmtPct(target.pct) : '—'}
+                              </div>
+                              <div className="text-text-muted text-xs mt-1">{target.hint}</div>
+                            </div>
+                          ))}
+                        </div>
+
+                        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                          <div className="rounded-xl border border-bg-border bg-bg-hover/40 p-3">
+                            <div className="text-text-muted text-xs uppercase tracking-wider mb-1">Current Price</div>
+                            <div className="text-text-primary font-semibold text-lg number-font">{formatMoney(quote.regularMarketPrice, currencySymbol)}</div>
+                            <div className="text-text-muted text-xs mt-1">Use this as the reference point for all target math</div>
+                          </div>
+                          <div className="rounded-xl border border-bg-border bg-bg-hover/40 p-3">
+                            <div className="text-text-muted text-xs uppercase tracking-wider mb-1">Reward / Risk</div>
+                            <div className="text-text-primary font-semibold text-lg number-font">
+                              {rewardRiskRatio ? `${rewardRiskRatio.toFixed(2)}x` : 'N/A'}
+                            </div>
+                            <div className="text-text-muted text-xs mt-1">Base-case upside divided by conservative downside</div>
+                          </div>
+                          <div className="rounded-xl border border-bg-border bg-bg-hover/40 p-3">
+                            <div className="text-text-muted text-xs uppercase tracking-wider mb-1">Position Fit</div>
+                            <div className="text-text-primary font-semibold text-lg number-font">
+                              {holdingWeight != null ? `${holdingWeight.toFixed(1)}%` : 'Watchlist'}
+                            </div>
+                            <div className="text-text-muted text-xs mt-1">
+                              {holdingWeight != null ? 'Current portfolio weight in this name' : 'Not currently held in portfolio'}
+                            </div>
+                          </div>
+                        </div>
+
+                        {(decision.buy_below || decision.trim_above) && (
+                          <div className="rounded-xl border border-accent-blue/20 bg-accent-blue/5 p-4">
+                            <div className="flex items-center gap-2 text-text-primary font-medium mb-2">
+                              <Scale size={15} className="text-accent-blue" />
+                              Entry discipline
+                            </div>
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-sm">
+                              <div>
+                                <div className="text-text-muted text-xs uppercase tracking-wider mb-1">Buy Below</div>
+                                <div className="text-text-primary">{decision.buy_below || 'Not set'}</div>
+                              </div>
+                              <div>
+                                <div className="text-text-muted text-xs uppercase tracking-wider mb-1">Trim Above</div>
+                                <div className="text-text-primary">{decision.trim_above || 'Not set'}</div>
+                              </div>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    ) : (
+                      <div className="text-center py-8">
+                        <p className="text-text-muted text-sm">Generate AI Analysis or use analyst targets to unlock the risk / reward framing.</p>
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="card">
+                    <div className="flex items-center gap-2 mb-4">
+                      <div className="w-8 h-8 rounded-lg bg-accent-purple/10 flex items-center justify-center">
+                        <BookMarked size={15} className="text-accent-purple" />
+                      </div>
+                      <div>
+                        <h3 className="font-semibold text-text-primary">Thesis Tracker</h3>
+                        <p className="text-text-muted text-xs">Keep your personal plan next to the research, not in a separate mental model</p>
+                      </div>
+                    </div>
+
+                    {hasDecisionPlan ? (
+                      <div className="space-y-4">
+                        <div className="flex items-center justify-between gap-3 flex-wrap">
+                          <span className={`px-3 py-1 rounded-xl border text-sm font-medium ${SIGNAL_TONE_STYLE[trackerStatus.tone]}`}>
+                            {trackerStatus.label}
+                          </span>
+                          <span className="text-text-muted text-xs">
+                            {decisionUpdatedAt ? `Updated ${timeAgo(decisionUpdatedAt)}` : 'Not saved yet'}
+                          </span>
+                        </div>
+
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                          <div className="rounded-xl border border-bg-border bg-bg-hover/40 p-3">
+                            <div className="flex items-center gap-2 text-text-muted text-xs uppercase tracking-wider mb-1">
+                              <Wallet size={13} />
+                              Buy Below
+                            </div>
+                            <div className="text-text-primary text-sm">{decision.buy_below || 'Not set'}</div>
+                          </div>
+                          <div className="rounded-xl border border-bg-border bg-bg-hover/40 p-3">
+                            <div className="flex items-center gap-2 text-text-muted text-xs uppercase tracking-wider mb-1">
+                              <TrendingDown size={13} />
+                              Trim Above
+                            </div>
+                            <div className="text-text-primary text-sm">{decision.trim_above || 'Not set'}</div>
+                          </div>
+                          <div className="rounded-xl border border-bg-border bg-bg-hover/40 p-3">
+                            <div className="flex items-center gap-2 text-text-muted text-xs uppercase tracking-wider mb-1">
+                              <CalendarClock size={13} />
+                              Next Review
+                            </div>
+                            <div className="text-text-primary text-sm">{formatReviewDate(decision.next_review_date)}</div>
+                          </div>
+                          <div className="rounded-xl border border-bg-border bg-bg-hover/40 p-3">
+                            <div className="text-text-muted text-xs uppercase tracking-wider mb-1">Action</div>
+                            <div className="text-text-primary text-sm">{decision.action || 'Not set'}</div>
+                          </div>
+                        </div>
+
+                        {decision.thesis && (
+                          <div>
+                            <div className="text-text-muted text-xs uppercase tracking-wider mb-1.5">Thesis</div>
+                            <p className="text-text-secondary text-sm leading-relaxed">{decision.thesis}</p>
+                          </div>
+                        )}
+
+                        {decision.thesis_break && (
+                          <div className="rounded-xl border border-accent-red/20 bg-accent-red/5 p-4">
+                            <div className="text-accent-red text-xs uppercase tracking-wider mb-1.5">Thesis Breaks If</div>
+                            <p className="text-text-secondary text-sm leading-relaxed">{decision.thesis_break}</p>
+                          </div>
+                        )}
+
+                        {decision.triggers && (
+                          <div>
+                            <div className="text-text-muted text-xs uppercase tracking-wider mb-1.5">Triggers</div>
+                            <p className="text-text-secondary text-sm leading-relaxed">{decision.triggers}</p>
+                          </div>
+                        )}
+                      </div>
+                    ) : (
+                      <div className="text-center py-8">
+                        <p className="text-text-muted text-sm max-w-sm mx-auto">
+                          Add a buy level, trim level, thesis break condition, and next review date so the rest of this research turns into a real decision framework.
+                        </p>
+                        <button
+                          onClick={() => setTab('decision')}
+                          className="mt-4 text-sm text-accent-blue hover:text-accent-blue/80 transition-colors"
+                        >
+                          Set up thesis tracker
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                </div>
 
                 {/* Business Summary */}
                 {fundamentals?.longBusinessSummary && (
@@ -994,9 +1470,15 @@ export default function Research({ holdings = [] }: Props) {
                 </div>
 
                 {/* ── Company Research ── */}
-                {(profileLoading || companyProfile) && (
+                {(profileLoading || companyProfile || profileError) && (
                   <div className="card">
                     <h3 className="font-semibold text-text-primary mb-4">Company Research</h3>
+
+                    {profileError && !profileLoading && (
+                      <div className="rounded-xl border border-accent-yellow/20 bg-accent-yellow/10 px-3 py-2.5 text-accent-yellow text-sm mb-4">
+                        {profileError}
+                      </div>
+                    )}
 
                     {profileLoading && !companyProfile && (
                       <div className="space-y-2">{[...Array(4)].map((_, i) => <Sk key={i} w="w-full" h="h-4" />)}</div>
@@ -1196,6 +1678,9 @@ export default function Research({ holdings = [] }: Props) {
                       <p className="text-text-muted text-sm max-w-xs">
                         Get an analyst-grade report with bull/bear case, price targets, catalysts, risks, and an action plan.
                       </p>
+                      <p className="text-text-muted text-xs mt-2 max-w-sm">
+                        This is a model-generated view built from the data available in the app. Treat it as research support, not a verified recommendation.
+                      </p>
                     </div>
                     {aiError && (
                       <p className="text-accent-red text-sm text-center max-w-sm">{aiError}</p>
@@ -1393,6 +1878,13 @@ export default function Research({ holdings = [] }: Props) {
                   </div>
                 )}
 
+                {sentimentError && !newsError && (
+                  <div className="flex items-start gap-3 bg-accent-yellow/10 border border-accent-yellow/20 rounded-xl p-4">
+                    <AlertCircle size={15} className="text-accent-yellow mt-0.5 shrink-0" />
+                    <p className="text-accent-yellow text-sm">{sentimentError}</p>
+                  </div>
+                )}
+
                 {/* Sentiment Overview */}
                 {(sentimentLoading || sentiment) && (
                   <div className="card">
@@ -1534,6 +2026,9 @@ export default function Research({ holdings = [] }: Props) {
                       <h3 className="text-text-primary font-semibold mb-1">Long-Term Investment Outlook</h3>
                       <p className="text-text-muted text-sm max-w-sm">
                         Deep analysis of business quality, moat, growth runway, valuation, and financial health — framed for a 3–5 year horizon.
+                      </p>
+                      <p className="text-text-muted text-xs mt-2 max-w-sm">
+                        Use this as a structured long-horizon lens, then confirm key claims against filings, transcripts, and your own research.
                       </p>
                     </div>
                     {ltError && <p className="text-accent-red text-sm text-center max-w-sm">{ltError}</p>}
@@ -1851,34 +2346,101 @@ export default function Research({ holdings = [] }: Props) {
                     {savingDecision ? 'Saving…' : savedDecision ? 'Saved!' : 'Save'}
                   </button>
                 </div>
+                {decisionError && (
+                  <div className="mb-4 rounded-xl border border-accent-yellow/20 bg-accent-yellow/10 px-3 py-2.5 text-accent-yellow text-sm">
+                    {decisionError}
+                  </div>
+                )}
                 <div className="space-y-4">
-                  {[
-                    { field: 'action', label: 'Action', placeholder: 'e.g. Buy more, Hold, Trim, Sell', textarea: false },
-                    { field: 'thesis', label: 'Investment Thesis', placeholder: 'Why do you hold or want to trade this position?', textarea: true },
-                    { field: 'triggers', label: 'Exit / Entry Triggers', placeholder: 'What would cause you to add, trim, or exit?', textarea: true },
-                    { field: 'notes', label: 'Notes', placeholder: 'Any additional notes, news, or observations...', textarea: true },
-                  ].map(({ field, label, placeholder, textarea }) => (
-                    <div key={field}>
-                      <label className="text-text-muted text-xs uppercase tracking-wider mb-1.5 block">{label}</label>
-                      {textarea ? (
-                        <textarea
-                          value={decision[field as keyof typeof decision]}
-                          onChange={e => setDecision(d => ({ ...d, [field]: e.target.value }))}
-                          placeholder={placeholder}
-                          rows={3}
-                          className="w-full bg-bg-hover border border-bg-border rounded-lg px-3 py-2.5 text-sm text-text-primary placeholder-text-muted focus:outline-none focus:border-accent-blue/50 transition-colors resize-none"
-                        />
-                      ) : (
-                        <input
-                          value={decision[field as keyof typeof decision]}
-                          onChange={e => setDecision(d => ({ ...d, [field]: e.target.value }))}
-                          placeholder={placeholder}
-                          className="w-full bg-bg-hover border border-bg-border rounded-lg px-3 py-2.5 text-sm text-text-primary placeholder-text-muted focus:outline-none focus:border-accent-blue/50 transition-colors"
-                        />
-                      )}
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                      <label className="text-text-muted text-xs uppercase tracking-wider mb-1.5 block">Action</label>
+                      <input
+                        value={decision.action}
+                        onChange={e => setDecision(d => ({ ...d, action: e.target.value }))}
+                        placeholder="e.g. Buy more, Hold, Trim, Sell"
+                        className="w-full bg-bg-hover border border-bg-border rounded-lg px-3 py-2.5 text-sm text-text-primary placeholder-text-muted focus:outline-none focus:border-accent-blue/50 transition-colors"
+                      />
                     </div>
-                  ))}
+                    <div>
+                      <label className="text-text-muted text-xs uppercase tracking-wider mb-1.5 block">Next Review Date</label>
+                      <input
+                        type="date"
+                        value={decision.next_review_date}
+                        onChange={e => setDecision(d => ({ ...d, next_review_date: e.target.value }))}
+                        className="w-full bg-bg-hover border border-bg-border rounded-lg px-3 py-2.5 text-sm text-text-primary focus:outline-none focus:border-accent-blue/50 transition-colors"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                      <label className="text-text-muted text-xs uppercase tracking-wider mb-1.5 block">Buy Below</label>
+                      <input
+                        value={decision.buy_below}
+                        onChange={e => setDecision(d => ({ ...d, buy_below: e.target.value }))}
+                        placeholder="e.g. ₹2,450 or 18x P/E"
+                        className="w-full bg-bg-hover border border-bg-border rounded-lg px-3 py-2.5 text-sm text-text-primary placeholder-text-muted focus:outline-none focus:border-accent-blue/50 transition-colors"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-text-muted text-xs uppercase tracking-wider mb-1.5 block">Trim Above</label>
+                      <input
+                        value={decision.trim_above}
+                        onChange={e => setDecision(d => ({ ...d, trim_above: e.target.value }))}
+                        placeholder="e.g. ₹3,100 or valuation becomes stretched"
+                        className="w-full bg-bg-hover border border-bg-border rounded-lg px-3 py-2.5 text-sm text-text-primary placeholder-text-muted focus:outline-none focus:border-accent-blue/50 transition-colors"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="text-text-muted text-xs uppercase tracking-wider mb-1.5 block">Investment Thesis</label>
+                    <textarea
+                      value={decision.thesis}
+                      onChange={e => setDecision(d => ({ ...d, thesis: e.target.value }))}
+                      placeholder="Why do you hold or want to trade this position?"
+                      rows={4}
+                      className="w-full bg-bg-hover border border-bg-border rounded-lg px-3 py-2.5 text-sm text-text-primary placeholder-text-muted focus:outline-none focus:border-accent-blue/50 transition-colors resize-none"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="text-text-muted text-xs uppercase tracking-wider mb-1.5 block">Thesis Breaks If</label>
+                    <textarea
+                      value={decision.thesis_break}
+                      onChange={e => setDecision(d => ({ ...d, thesis_break: e.target.value }))}
+                      placeholder="What would prove the original thesis wrong?"
+                      rows={3}
+                      className="w-full bg-bg-hover border border-bg-border rounded-lg px-3 py-2.5 text-sm text-text-primary placeholder-text-muted focus:outline-none focus:border-accent-blue/50 transition-colors resize-none"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="text-text-muted text-xs uppercase tracking-wider mb-1.5 block">Exit / Entry Triggers</label>
+                    <textarea
+                      value={decision.triggers}
+                      onChange={e => setDecision(d => ({ ...d, triggers: e.target.value }))}
+                      placeholder="What would cause you to add, trim, or exit?"
+                      rows={3}
+                      className="w-full bg-bg-hover border border-bg-border rounded-lg px-3 py-2.5 text-sm text-text-primary placeholder-text-muted focus:outline-none focus:border-accent-blue/50 transition-colors resize-none"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="text-text-muted text-xs uppercase tracking-wider mb-1.5 block">Notes</label>
+                    <textarea
+                      value={decision.notes}
+                      onChange={e => setDecision(d => ({ ...d, notes: e.target.value }))}
+                      placeholder="Any additional notes, news, or observations..."
+                      rows={3}
+                      className="w-full bg-bg-hover border border-bg-border rounded-lg px-3 py-2.5 text-sm text-text-primary placeholder-text-muted focus:outline-none focus:border-accent-blue/50 transition-colors resize-none"
+                    />
+                  </div>
                 </div>
+                {decisionUpdatedAt && (
+                  <p className="text-text-muted text-xs mt-4">Last updated: {new Date(decisionUpdatedAt).toLocaleString()}</p>
+                )}
               </div>
             )}
           </div>

@@ -12,6 +12,8 @@ import Database from 'better-sqlite3'
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const app = express()
 const PORT = process.env.PORT || 3001
+const FRONTEND_ORIGIN = process.env.FRONTEND_ORIGIN || 'http://localhost:5175'
+const OAUTH_CALLBACK_URL = process.env.OAUTH_CALLBACK_URL || `http://localhost:${PORT}/api/callback`
 
 app.use(cors())
 app.use(express.json())
@@ -61,6 +63,18 @@ db.exec(`
   );
 `)
 
+function ensureColumn(table, column, definition) {
+  const columns = db.prepare(`PRAGMA table_info(${table})`).all()
+  if (!columns.some(c => c.name === column)) {
+    db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`)
+  }
+}
+
+ensureColumn('decisions', 'buy_below', `TEXT NOT NULL DEFAULT ''`)
+ensureColumn('decisions', 'trim_above', `TEXT NOT NULL DEFAULT ''`)
+ensureColumn('decisions', 'thesis_break', `TEXT NOT NULL DEFAULT ''`)
+ensureColumn('decisions', 'next_review_date', `TEXT NOT NULL DEFAULT ''`)
+
 // Migrate existing JSON decisions to SQLite
 const DECISIONS_FILE_LEGACY = path.join(os.homedir(), '.hermes', 'dashboard', 'upstox_decisions.json')
 if (fs.existsSync(DECISIONS_FILE_LEGACY)) {
@@ -93,9 +107,49 @@ function saveCreds(data) {
   fs.writeFileSync(CREDS_FILE, JSON.stringify({ ...existing, ...data }, null, 2))
 }
 
+function redirectToFrontend(res, params = {}) {
+  const url = new URL(FRONTEND_ORIGIN)
+  for (const [key, value] of Object.entries(params)) {
+    if (value != null && value !== '') {
+      url.searchParams.set(key, String(value))
+    }
+  }
+  res.redirect(url.toString())
+}
+
+function formatUpstoxAuthError(data) {
+  if (Array.isArray(data?.errors) && data.errors.length) {
+    const combined = data.errors
+      .map(item => item?.message)
+      .filter(Boolean)
+      .join(' ')
+    if (combined) return combined
+  }
+  return data?.message || 'Upstox login did not complete.'
+}
+
+function trimChatHistory(limit = 100) {
+  db.prepare(`
+    DELETE FROM chat_messages
+    WHERE id NOT IN (
+      SELECT id FROM chat_messages ORDER BY id DESC LIMIT ?
+    )
+  `).run(limit)
+}
+
+function isAbortError(err) {
+  return err?.name === 'AbortError' || /abort/i.test(err?.message || '')
+}
+
+function httpError(status, message) {
+  const error = new Error(message)
+  error.status = status
+  return error
+}
+
 function authHeaders() {
   const token = loadCreds().access_token
-  if (!token) throw new Error('Not authenticated')
+  if (!token) throw httpError(401, 'Not authenticated — please log in')
   return {
     'Accept': 'application/json',
     'Api-Version': '2.0',
@@ -123,14 +177,18 @@ app.get('/api/status', (req, res) => {
     user_id: creds.user_id || null,
     email: creds.email || null,
     client_id: creds.client_id || null,
+    oauth_callback_url: OAUTH_CALLBACK_URL,
   })
 })
 
-app.get('/api/callback', async (req, res) => {
+async function handleOAuthCallback(req, res) {
   const { code } = req.query
   const creds = loadCreds()
   if (!code || !creds.client_id || !creds.client_secret) {
-    return res.redirect('http://localhost:5175/?auth=error')
+    return redirectToFrontend(res, {
+      auth: 'error',
+      message: 'Missing authorization code or API credentials.',
+    })
   }
   try {
     const resp = await fetch('https://api.upstox.com/v2/login/authorization/token', {
@@ -140,12 +198,12 @@ app.get('/api/callback', async (req, res) => {
         code,
         client_id: creds.client_id,
         client_secret: creds.client_secret,
-        redirect_uri: 'http://localhost:7655/callback',
+        redirect_uri: OAUTH_CALLBACK_URL,
         grant_type: 'authorization_code',
       }),
     })
     const data = await resp.json()
-    if (!resp.ok) throw new Error(data.message || 'Token exchange failed')
+    if (!resp.ok) throw new Error(formatUpstoxAuthError(data))
     saveCreds({
       access_token: data.access_token,
       extended_token: data.extended_token,
@@ -154,12 +212,15 @@ app.get('/api/callback', async (req, res) => {
       email: data.email,
       exchanges: data.exchanges || [],
     })
-    res.redirect('http://localhost:5175/?auth=success')
+    redirectToFrontend(res, { auth: 'success' })
   } catch (e) {
     console.error('[callback]', e.message)
-    res.redirect('http://localhost:5175/?auth=error')
+    redirectToFrontend(res, { auth: 'error', message: e.message })
   }
-})
+}
+
+app.get('/api/callback', handleOAuthCallback)
+app.get('/callback', handleOAuthCallback)
 
 app.post('/api/logout', (req, res) => {
   saveCreds({ access_token: null, logged_in: false })
@@ -170,8 +231,8 @@ app.post('/api/logout', (req, res) => {
 
 async function upstoxGet(endpoint) {
   const resp = await fetch(`https://api.upstox.com/v2${endpoint}`, { headers: authHeaders() })
-  if (resp.status === 401) throw new Error('Unauthorized — please re-login')
-  if (!resp.ok) throw new Error(`Upstox API error: ${resp.status}`)
+  if (resp.status === 401) throw httpError(401, 'Unauthorized — please re-login')
+  if (!resp.ok) throw httpError(resp.status, `Upstox API error: ${resp.status}`)
   const data = await resp.json()
   return data.data || []
 }
@@ -182,7 +243,7 @@ app.get('/api/holdings', async (req, res) => {
     res.json(holdings)
   } catch (e) {
     console.error('[holdings]', e.message)
-    res.status(500).json({ error: e.message })
+    res.status(e.status || 500).json({ error: e.message })
   }
 })
 
@@ -192,7 +253,7 @@ app.get('/api/positions', async (req, res) => {
     res.json(positions)
   } catch (e) {
     console.error('[positions]', e.message)
-    res.status(500).json({ error: e.message })
+    res.status(e.status || 500).json({ error: e.message })
   }
 })
 
@@ -202,6 +263,9 @@ app.get('/api/funds', async (req, res) => {
     res.json(funds || {})
   } catch (e) {
     console.error('[funds]', e.message)
+    if (e.status === 401) {
+      return res.status(401).json({ error: e.message })
+    }
     // Return empty object so the portfolio page still loads even if funds are temporarily unavailable
     res.json({})
   }
@@ -253,22 +317,61 @@ app.get('/api/candles', async (req, res) => {
 app.get('/api/decisions', (req, res) => {
   const rows = db.prepare('SELECT * FROM decisions').all()
   const out = {}
-  for (const r of rows) out[r.symbol] = { action: r.action, thesis: r.thesis, triggers: r.triggers, notes: r.notes, updated_at: r.updated_at }
+  for (const r of rows) out[r.symbol] = {
+    action: r.action,
+    thesis: r.thesis,
+    triggers: r.triggers,
+    notes: r.notes,
+    buy_below: r.buy_below || '',
+    trim_above: r.trim_above || '',
+    thesis_break: r.thesis_break || '',
+    next_review_date: r.next_review_date || '',
+    updated_at: r.updated_at,
+  }
   res.json(out)
 })
 
 app.get('/api/decision/:symbol', (req, res) => {
   const row = db.prepare('SELECT * FROM decisions WHERE symbol = ?').get(req.params.symbol)
-  res.json(row || { action: '', thesis: '', triggers: '', notes: '', updated_at: '' })
+  res.json(row || {
+    action: '',
+    thesis: '',
+    triggers: '',
+    notes: '',
+    buy_below: '',
+    trim_above: '',
+    thesis_break: '',
+    next_review_date: '',
+    updated_at: '',
+  })
 })
 
 app.post('/api/decision/:symbol', (req, res) => {
-  const { action = '', thesis = '', triggers = '', notes = '' } = req.body
+  const {
+    action = '',
+    thesis = '',
+    triggers = '',
+    notes = '',
+    buy_below = '',
+    trim_above = '',
+    thesis_break = '',
+    next_review_date = '',
+  } = req.body
   const updated_at = new Date().toISOString()
-  db.prepare(`INSERT INTO decisions (symbol, action, thesis, triggers, notes, updated_at) VALUES (?, ?, ?, ?, ?, ?)
-    ON CONFLICT(symbol) DO UPDATE SET action=excluded.action, thesis=excluded.thesis, triggers=excluded.triggers, notes=excluded.notes, updated_at=excluded.updated_at`)
-    .run(req.params.symbol, action, thesis, triggers, notes, updated_at)
-  res.json({ action, thesis, triggers, notes, updated_at })
+  db.prepare(`INSERT INTO decisions (symbol, action, thesis, triggers, notes, buy_below, trim_above, thesis_break, next_review_date, updated_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    ON CONFLICT(symbol) DO UPDATE SET
+      action=excluded.action,
+      thesis=excluded.thesis,
+      triggers=excluded.triggers,
+      notes=excluded.notes,
+      buy_below=excluded.buy_below,
+      trim_above=excluded.trim_above,
+      thesis_break=excluded.thesis_break,
+      next_review_date=excluded.next_review_date,
+      updated_at=excluded.updated_at`)
+    .run(req.params.symbol, action, thesis, triggers, notes, buy_below, trim_above, thesis_break, next_review_date, updated_at)
+  res.json({ action, thesis, triggers, notes, buy_below, trim_above, thesis_break, next_review_date, updated_at })
 })
 
 // ─── Yahoo Finance Proxies ─────────────────────────────────────────────────────
@@ -801,7 +904,8 @@ app.get('/api/news-sentiment-cache/:symbol', (req, res) => {
 // ─── Chat ──────────────────────────────────────────────────────────────────────
 
 app.get('/api/chat/history', (req, res) => {
-  const rows = db.prepare('SELECT * FROM chat_messages ORDER BY id ASC').all()
+  const limit = Math.max(1, Math.min(Number(req.query.limit) || 60, 100))
+  const rows = db.prepare('SELECT * FROM chat_messages ORDER BY id DESC LIMIT ?').all(limit).reverse()
   res.json(rows)
 })
 
@@ -818,6 +922,18 @@ app.post('/api/chat', async (req, res) => {
   if (!message?.trim()) return res.status(400).json({ error: 'message required' })
 
   const client = new OpenAI({ apiKey, baseURL: 'https://openrouter.ai/api/v1' })
+  const abortController = new AbortController()
+  let streamCancelled = false
+
+  function cancelStream() {
+    if (!streamCancelled && !res.writableEnded) {
+      streamCancelled = true
+      abortController.abort()
+    }
+  }
+
+  req.on('aborted', cancelStream)
+  res.on('close', cancelStream)
 
   // Build portfolio context
   let portfolioContext = ''
@@ -840,10 +956,13 @@ app.post('/api/chat', async (req, res) => {
 
   const systemPrompt = `You are FinanceGPT — an expert financial analyst specializing in Indian equity markets (NSE/BSE), global markets, portfolio strategy, and fundamental analysis. You have deep knowledge of Upstox, Indian stocks, sector analysis, valuation frameworks, and investment strategy.
 
-Be concise, insightful, and actionable. Use data when available. Format responses with bullet points and bold headers for clarity.${portfolioContext}`
+Be concise, insightful, and actionable. Use data when available. Format responses with bullet points and bold headers for clarity.
+If you are relying on general market knowledge instead of live verified data, say so clearly.
+If the user asks for something time-sensitive that is not present in the provided context, say that it should be verified with the broker, exchange, or company filings.${portfolioContext}`
 
   // Save user message
   const userMsgId = db.prepare('INSERT INTO chat_messages (role, content, created_at) VALUES (?, ?, ?)').run('user', message.trim(), new Date().toISOString()).lastInsertRowid
+  trimChatHistory()
 
   res.setHeader('Content-Type', 'text/event-stream')
   res.setHeader('Cache-Control', 'no-cache')
@@ -861,6 +980,7 @@ Be concise, insightful, and actionable. Use data when available. Format response
       model: 'openai/gpt-4o-mini',
       max_tokens: 1000,
       stream: true,
+      signal: abortController.signal,
       messages: [
         { role: 'system', content: systemPrompt },
         ...history.map(m => ({ role: m.role, content: m.content })),
@@ -869,14 +989,24 @@ Be concise, insightful, and actionable. Use data when available. Format response
     })
     let full = ''
     for await (const chunk of completion) {
+      if (streamCancelled) break
       const text = chunk.choices?.[0]?.delta?.content
       if (text) { full += text; send({ chunk: text }) }
     }
+    if (streamCancelled || !full.trim()) {
+      res.end()
+      return
+    }
     // Save assistant message
     const assistantId = db.prepare('INSERT INTO chat_messages (role, content, created_at) VALUES (?, ?, ?)').run('assistant', full, new Date().toISOString()).lastInsertRowid
+    trimChatHistory()
     send({ done: true, id: Number(assistantId), userMsgId: Number(userMsgId) })
     res.end()
   } catch (err) {
+    if (isAbortError(err) || streamCancelled) {
+      res.end()
+      return
+    }
     console.error('[chat]', err.message)
     send({ error: err.message })
     res.end()

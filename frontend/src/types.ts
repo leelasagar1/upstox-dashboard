@@ -7,6 +7,7 @@ export interface AuthStatus {
   user_id: string | null
   email: string | null
   client_id: string | null
+  oauth_callback_url: string | null
 }
 
 export interface Holding {
@@ -73,6 +74,10 @@ export interface Decision {
   thesis: string
   triggers: string
   notes: string
+  buy_below: string
+  trim_above: string
+  thesis_break: string
+  next_review_date: string
   updated_at: string
 }
 

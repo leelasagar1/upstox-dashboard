@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useLocation } from 'react-router-dom'
-import { MessageCircle, X, Send, Trash2, Bot, User, ChevronDown, Sparkles } from 'lucide-react'
+import { MessageCircle, X, Send, Trash2, Bot, User, ChevronDown, Sparkles, RefreshCw, Square, AlertCircle } from 'lucide-react'
 import type { ChatMessage } from '../types'
 import { getChatHistory, clearChatHistory } from '../api'
 
@@ -61,6 +61,10 @@ function renderInline(text: string): React.ReactNode {
   })
 }
 
+function formatMessageTime(value: string) {
+  return new Date(value).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
+}
+
 export default function ChatAssistant({ holdings }: Props) {
   const location = useLocation()
   const [open, setOpen] = useState(false)
@@ -69,9 +73,11 @@ export default function ChatAssistant({ holdings }: Props) {
   const [streaming, setStreaming] = useState(false)
   const [streamBuffer, setStreamBuffer] = useState('')
   const [unread, setUnread] = useState(0)
+  const [historyError, setHistoryError] = useState('')
   const bottomRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLTextAreaElement>(null)
   const historyLoaded = useRef(false)
+  const abortControllerRef = useRef<AbortController | null>(null)
 
   const symbolMatch = location.pathname.match(/\/research\/([^/]+)/)
   const currentSymbol = symbolMatch?.[1] ?? null
@@ -79,7 +85,9 @@ export default function ChatAssistant({ holdings }: Props) {
   useEffect(() => {
     if (historyLoaded.current) return
     historyLoaded.current = true
-    getChatHistory().then(setMessages).catch(() => {})
+    getChatHistory(60)
+      .then(setMessages)
+      .catch(() => setHistoryError('Previous chat history could not be loaded. New messages will still work.'))
   }, [])
 
   useEffect(() => {
@@ -93,20 +101,25 @@ export default function ChatAssistant({ holdings }: Props) {
 
   async function sendMessage(text: string) {
     if (!text.trim() || streaming) return
+    const controller = new AbortController()
+    abortControllerRef.current = controller
     setInput('')
     setStreaming(true)
     setStreamBuffer('')
+    setHistoryError('')
 
     const tempUserMsg: ChatMessage = { id: Date.now(), role: 'user', content: text.trim(), created_at: new Date().toISOString() }
     setMessages(prev => [...prev, tempUserMsg])
 
     // Build portfolio context for the request
     const portfolio = holdings ? { holdings } : null
+    let full = ''
 
     try {
       const response = await fetch('/api/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        signal: controller.signal,
         body: JSON.stringify({ message: text.trim(), portfolio, currentSymbol }),
       })
 
@@ -118,7 +131,6 @@ export default function ChatAssistant({ holdings }: Props) {
       const reader = response.body!.getReader()
       const decoder = new TextDecoder()
       let buffer = ''
-      let full = ''
       let assistantId = Date.now() + 1
 
       while (true) {
@@ -149,7 +161,19 @@ export default function ChatAssistant({ holdings }: Props) {
       setMessages(prev => [...prev, assistantMsg])
       if (!open) setUnread(u => u + 1)
     } catch (e) {
+      const wasAborted = controller.signal.aborted || (e instanceof Error && e.name === 'AbortError')
       setStreamBuffer('')
+      if (wasAborted) {
+        if (full.trim()) {
+          setMessages(prev => [...prev, {
+            id: Date.now() + 2,
+            role: 'assistant',
+            content: `${full}\n\nResponse stopped.`,
+            created_at: new Date().toISOString(),
+          }])
+        }
+        return
+      }
       const errMsg: ChatMessage = {
         id: Date.now() + 2, role: 'assistant',
         content: `Sorry, something went wrong: ${e instanceof Error ? e.message : 'Unknown error'}`,
@@ -158,12 +182,18 @@ export default function ChatAssistant({ holdings }: Props) {
       setMessages(prev => [...prev, errMsg])
     } finally {
       setStreaming(false)
+      abortControllerRef.current = null
     }
   }
 
   async function handleClear() {
+    setHistoryError('')
     await clearChatHistory().catch(() => {})
     setMessages([])
+  }
+
+  function handleStop() {
+    abortControllerRef.current?.abort()
   }
 
   function handleKeyDown(e: React.KeyboardEvent<HTMLTextAreaElement>) {
@@ -171,6 +201,7 @@ export default function ChatAssistant({ holdings }: Props) {
   }
 
   const isEmpty = messages.length === 0 && !streaming
+  const lastUserPrompt = [...messages].reverse().find(msg => msg.role === 'user')?.content ?? ''
 
   return (
     <>
@@ -212,8 +243,21 @@ export default function ChatAssistant({ holdings }: Props) {
             </div>
           )}
 
+          <div className="px-4 py-2.5 bg-bg-hover/60 border-b border-bg-border">
+            <p className="text-text-muted text-[11px] leading-relaxed">
+              Uses your portfolio context plus model knowledge. It can be helpful for framing decisions, but it may not reflect live exchange data unless that data is in the app.
+            </p>
+          </div>
+
           {/* Messages */}
           <div className="flex-1 overflow-y-auto px-4 py-4 space-y-4">
+            {historyError && (
+              <div className="flex items-start gap-2 rounded-xl border border-accent-yellow/20 bg-accent-yellow/10 px-3 py-2.5 text-accent-yellow text-xs">
+                <AlertCircle size={13} className="mt-0.5 shrink-0" />
+                <span>{historyError}</span>
+              </div>
+            )}
+
             {isEmpty && (
               <div className="flex flex-col items-center text-center gap-4 pt-4">
                 <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-accent-blue/20 to-accent-purple/20 border border-accent-blue/20 flex items-center justify-center">
@@ -243,10 +287,15 @@ export default function ChatAssistant({ holdings }: Props) {
                     ? <User size={13} className="text-accent-blue" />
                     : <Bot size={13} className="text-accent-purple" />}
                 </div>
-                <div className={`max-w-[85%] rounded-2xl px-3.5 py-2.5 ${msg.role === 'user' ? 'bg-accent-blue/15 text-text-primary rounded-tr-sm' : 'bg-bg-hover text-text-primary rounded-tl-sm'}`}>
-                  {msg.role === 'assistant'
-                    ? <MessageContent text={msg.content} />
-                    : <p className="text-sm leading-relaxed">{msg.content}</p>}
+                <div className={`max-w-[85%] ${msg.role === 'user' ? 'items-end' : 'items-start'} flex flex-col`}>
+                  <div className={`rounded-2xl px-3.5 py-2.5 ${msg.role === 'user' ? 'bg-accent-blue/15 text-text-primary rounded-tr-sm' : 'bg-bg-hover text-text-primary rounded-tl-sm'}`}>
+                    {msg.role === 'assistant'
+                      ? <MessageContent text={msg.content} />
+                      : <p className="text-sm leading-relaxed">{msg.content}</p>}
+                  </div>
+                  <span className="text-[11px] text-text-muted mt-1 px-1">
+                    {formatMessageTime(msg.created_at)}
+                  </span>
                 </div>
               </div>
             ))}
@@ -256,16 +305,19 @@ export default function ChatAssistant({ holdings }: Props) {
                 <div className="w-7 h-7 rounded-xl shrink-0 flex items-center justify-center bg-accent-purple/20">
                   <Bot size={13} className="text-accent-purple" />
                 </div>
-                <div className="max-w-[85%] rounded-2xl rounded-tl-sm px-3.5 py-2.5 bg-bg-hover text-text-primary">
-                  {streamBuffer
-                    ? <MessageContent text={streamBuffer} />
-                    : (
-                      <div className="flex items-center gap-1.5 py-0.5">
-                        {[0, 1, 2].map(i => (
-                          <div key={i} className="w-1.5 h-1.5 rounded-full bg-accent-purple/60 animate-bounce" style={{ animationDelay: `${i * 150}ms` }} />
-                        ))}
-                      </div>
-                    )}
+                <div className="max-w-[85%] flex flex-col items-start">
+                  <div className="rounded-2xl rounded-tl-sm px-3.5 py-2.5 bg-bg-hover text-text-primary">
+                    {streamBuffer
+                      ? <MessageContent text={streamBuffer} />
+                      : (
+                        <div className="flex items-center gap-1.5 py-0.5">
+                          {[0, 1, 2].map(i => (
+                            <div key={i} className="w-1.5 h-1.5 rounded-full bg-accent-purple/60 animate-bounce" style={{ animationDelay: `${i * 150}ms` }} />
+                          ))}
+                        </div>
+                      )}
+                  </div>
+                  <span className="text-[11px] text-text-muted mt-1 px-1">Streaming…</span>
                 </div>
               </div>
             )}
@@ -275,6 +327,29 @@ export default function ChatAssistant({ holdings }: Props) {
 
           {/* Input */}
           <div className="px-4 py-3 border-t border-bg-border bg-bg-secondary shrink-0">
+            <div className="flex items-center justify-between gap-2 mb-2">
+              <div className="text-text-muted text-[11px]">Enter to send · Shift+Enter for new line</div>
+              <div className="flex items-center gap-2">
+                {lastUserPrompt && !streaming && (
+                  <button
+                    onClick={() => sendMessage(lastUserPrompt)}
+                    className="flex items-center gap-1.5 text-xs text-text-muted hover:text-accent-blue transition-colors"
+                  >
+                    <RefreshCw size={11} />
+                    Regenerate
+                  </button>
+                )}
+                {streaming && (
+                  <button
+                    onClick={handleStop}
+                    className="flex items-center gap-1.5 text-xs text-accent-red hover:text-accent-red/80 transition-colors"
+                  >
+                    <Square size={11} />
+                    Stop
+                  </button>
+                )}
+              </div>
+            </div>
             <div className="flex items-end gap-2">
               <textarea
                 ref={inputRef}
@@ -300,7 +375,6 @@ export default function ChatAssistant({ holdings }: Props) {
                 <Send size={14} className="text-white" />
               </button>
             </div>
-            <p className="text-text-muted text-xs mt-2 text-center">Enter to send · Shift+Enter for new line</p>
           </div>
         </div>
       )}
